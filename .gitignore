@@ -12,3 +12,8 @@ data/
 .env
 .env.*
 !.env.example
+
+# smoke/e2e data dirs and local Claude settings
+data-*/
+.claude/settings.local.json
+docs/screenshots/*.tmp

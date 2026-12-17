@@ -1,9 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DatabaseSync } from "node:sqlite";
-import { migrate, openDb, schemaVersion } from "./db";
+import { MIGRATIONS_DIR, migrate, openDb, schemaVersion } from "./db";
+
+// T3: was the literal 1 while 001 was the only migration; now the highest bundled migration number.
+const LATEST = readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{3}_[\w-]+\.sql$/.test(f)).length;
 
 const cleanups: (() => void)[] = [];
 
@@ -25,7 +28,8 @@ afterEach(() => {
 describe("openDb", () => {
   it("creates packet.db in WAL mode with migration 001 applied", () => {
     const db = track(openDb(tempDir()));
-    expect(schemaVersion(db)).toBe(1);
+    expect(LATEST).toBeGreaterThanOrEqual(2);
+    expect(schemaVersion(db)).toBe(LATEST);
     expect(db.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
     db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run("hello", "world");
     expect(db.prepare("SELECT value FROM meta WHERE key = ?").get("hello")).toEqual({ value: "world" });
@@ -36,7 +40,7 @@ describe("openDb", () => {
     openDb(dir).close();
     const db = track(openDb(dir));
     expect(migrate(db)).toEqual([]);
-    expect(schemaVersion(db)).toBe(1);
+    expect(schemaVersion(db)).toBe(LATEST);
   });
 });
 
