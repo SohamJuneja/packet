@@ -7,3 +7,802 @@
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased;
 }
+
+/* ------------------------------------------------------------------------------------------------
+   Packet pages: warm paper, ink, sticker buttons. Scoped to .festive so /status keeps its own look.
+   ------------------------------------------------------------------------------------------------ */
+
+.festive {
+  --paper: #fbf3e4;
+  --paper-2: #f5e6cc;
+  --ink: #2b1b17;
+  --ink-soft: #6b5048;
+  --env-body: #c8102e;
+  --env-deep: #8a0a1f;
+  --env-accent: #f2c14e;
+  --ok: #1f7a4d;
+  --bad: #b3261e;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  min-height: 100dvh;
+  color: var(--ink);
+  font-family: var(--font-body);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgb(242 193 78 / 0.18), transparent 38%),
+    radial-gradient(circle at 92% 30%, rgb(200 16 46 / 0.08), transparent 32%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.22 0 0 0 0 0.1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.festive .page {
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 4.5rem;
+}
+
+.festive .display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
+
+.festive .hand {
+  font-family: var(--font-display);
+  font-style: italic;
+}
+
+.festive .muted {
+  color: var(--ink-soft);
+}
+
+.festive .link {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--env-deep);
+  text-decoration: underline wavy rgb(0 0 0 / 0.25);
+  text-underline-offset: 4px;
+}
+
+/* top bar */
+.festive .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.festive .wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.festive .wordmark svg {
+  width: 1.1rem;
+  height: 1.6rem;
+  transform: rotate(-8deg);
+}
+.festive .pocket-link {
+  font-size: 0.9rem;
+  font-weight: 650;
+  padding: 0.35rem 0.7rem;
+  border: 2px dashed rgb(43 27 23 / 0.35);
+  border-radius: 999px;
+}
+
+/* sticker buttons */
+.festive .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.7rem 1.3rem;
+  font-weight: 750;
+  font-size: 1.05rem;
+  color: #fff8ea;
+  background: var(--env-body);
+  border: 2.5px solid var(--ink);
+  border-radius: 14px 18px 12px 20px;
+  box-shadow: 3px 4px 0 var(--ink);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+  cursor: pointer;
+  text-align: center;
+}
+.festive .btn:hover {
+  transform: translate(-1px, -1px) rotate(-0.6deg);
+  box-shadow: 4px 5px 0 var(--ink);
+}
+.festive .btn:active {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.festive .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.festive .btn.gold {
+  background: var(--env-accent);
+  color: var(--ink);
+}
+.festive .btn.plain {
+  background: #fffaf0;
+  color: var(--ink);
+}
+.festive .btn.block {
+  width: 100%;
+}
+.festive .btn.small {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.92rem;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+.festive .btn.tg {
+  background: #2a9bd8;
+}
+.festive .btn.wa {
+  background: #22a35a;
+}
+
+/* cards */
+.festive .card {
+  background: #fffaf0;
+  border: 2px solid var(--ink);
+  border-radius: 18px 14px 20px 12px;
+  box-shadow: 4px 5px 0 rgb(43 27 23 / 0.85);
+  padding: 1rem;
+}
+.festive .card.tilt-l {
+  transform: rotate(-0.6deg);
+}
+.festive .card.tilt-r {
+  transform: rotate(0.5deg);
+}
+.festive .stitch {
+  border: 2px dashed rgb(43 27 23 / 0.3);
+  border-radius: 14px;
+  padding: 0.85rem;
+}
+
+/* form */
+.festive .field {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+.festive .input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 1.05rem;
+  color: var(--ink);
+  background: #fffdf7;
+  border: 2px solid var(--ink);
+  border-radius: 12px 14px 10px 16px;
+  outline: none;
+}
+.festive .input:focus {
+  box-shadow: 0 0 0 4px rgb(242 193 78 / 0.55);
+}
+.festive textarea.input {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+.festive .hint {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin-top: 0.3rem;
+}
+.festive .err {
+  font-size: 0.9rem;
+  color: var(--bad);
+  font-weight: 650;
+  margin-top: 0.35rem;
+}
+.festive .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+.festive .chip {
+  padding: 0.3rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fffaf0;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.festive .chip[aria-pressed="true"] {
+  background: var(--env-accent);
+}
+
+.festive .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.festive .segmented button {
+  padding: 0.65rem 0.5rem;
+  font-weight: 700;
+  background: #fffaf0;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.festive .segmented button + button {
+  border-left: 2px solid var(--ink);
+}
+.festive .segmented button[aria-pressed="true"] {
+  background: var(--env-body);
+  color: #fff8ea;
+}
+.festive .segmented small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.festive .stepper {
+  display: grid;
+  grid-template-columns: 3rem 1fr 3rem;
+  gap: 0.5rem;
+  align-items: center;
+}
+.festive .stepper button {
+  height: 3rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fffaf0;
+  cursor: pointer;
+}
+.festive .stepper .input {
+  text-align: center;
+}
+
+/* theme picker */
+.festive .theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.festive .theme-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem;
+  border: 2px solid rgb(43 27 23 / 0.25);
+  border-radius: 14px;
+  background: #fffaf0;
+  cursor: pointer;
+  text-align: left;
+}
+.festive .theme-opt svg {
+  width: 2.4rem;
+  height: 3.6rem;
+  flex: none;
+}
+.festive .theme-opt[aria-checked="true"] {
+  border-color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-1deg);
+}
+.festive .theme-opt b {
+  display: block;
+  line-height: 1.1;
+}
+.festive .theme-opt small {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+/* hero */
+.festive .hero-stack {
+  position: relative;
+  height: 15rem;
+  margin: 0.5rem auto 1.25rem;
+  width: 100%;
+  max-width: 20rem;
+}
+.festive .hero-stack svg {
+  position: absolute;
+  top: 0.5rem;
+  width: 8rem;
+  height: 12rem;
+  filter: drop-shadow(3px 5px 0 rgb(43 27 23 / 0.35));
+}
+.festive .hero-stack svg:nth-child(1) {
+  left: 0;
+  transform: rotate(-16deg) translateY(1.2rem);
+}
+.festive .hero-stack svg:nth-child(2) {
+  left: 4rem;
+  transform: rotate(-4deg);
+}
+.festive .hero-stack svg:nth-child(3) {
+  left: 8rem;
+  transform: rotate(7deg) translateY(0.4rem);
+}
+.festive .hero-stack svg:nth-child(4) {
+  left: 12rem;
+  transform: rotate(18deg) translateY(1.6rem);
+}
+.festive .steps {
+  counter-reset: step;
+  display: grid;
+  gap: 0.7rem;
+}
+.festive .steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.2rem 1fr;
+  gap: 0.6rem;
+  align-items: start;
+}
+.festive .steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 2px solid var(--ink);
+  border-radius: 50% 45% 55% 50%;
+  background: var(--env-accent);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+/* qr */
+.festive .qr {
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 0.6rem;
+  width: min(100%, 15rem);
+  margin: 0 auto;
+}
+.festive .qr svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.festive .mono {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+.festive .share-link {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  word-break: break-all;
+  background: #fffdf7;
+  border: 2px dashed var(--ink);
+  border-radius: 12px;
+  padding: 0.8rem;
+  user-select: all;
+}
+
+/* status pill */
+.festive .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 750;
+  font-size: 0.85rem;
+  border: 2px solid currentColor;
+}
+.festive .pill.wait {
+  color: #8a5a00;
+  background: #fff3d1;
+}
+.festive .pill.ok {
+  color: var(--ok);
+  background: #e6f5ec;
+}
+.festive .pill.bad {
+  color: var(--bad);
+  background: #fdecea;
+}
+
+/* opened list */
+.festive .openers {
+  display: grid;
+  gap: 0.35rem;
+}
+.festive .openers li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.2rem;
+  border-bottom: 1.5px dashed rgb(43 27 23 / 0.2);
+}
+.festive .openers li.luckiest {
+  background: linear-gradient(90deg, rgb(242 193 78 / 0.35), transparent);
+  border-radius: 8px;
+  padding-left: 0.5rem;
+}
+.festive .openers .amt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+.festive .crown {
+  width: 1.3rem;
+  height: 1rem;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 0.3rem;
+}
+.festive .dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.festive .dots span {
+  width: 14px;
+  height: 20px;
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  background: var(--env-body);
+}
+.festive .dots span.open {
+  background: #fffaf0;
+  border-style: dashed;
+}
+
+/* balance */
+.festive .balance {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.8rem, 14vw, 4rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.festive .tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+.festive .tabs button {
+  flex: 1;
+  padding: 0.5rem;
+  font-weight: 700;
+  border: 2px solid var(--ink);
+  border-radius: 12px 12px 4px 4px;
+  background: var(--paper-2);
+  cursor: pointer;
+}
+.festive .tabs button[aria-selected="true"] {
+  background: #fffaf0;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.festive .history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1.5px dashed rgb(43 27 23 / 0.2);
+}
+.festive .history .plus {
+  color: var(--ok);
+  font-weight: 750;
+}
+.festive .history .minus {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+/* activity strip */
+.festive .activity {
+  margin-top: 2rem;
+  padding: 0.8rem;
+  border-radius: 14px;
+  background: rgb(43 27 23 / 0.92);
+  color: #fbf3e4;
+}
+.festive .activity-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.festive .activity-note {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+.festive .pulse {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 0 rgb(74 222 128 / 0.7);
+  animation: pulse 1.8s infinite;
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 8px rgb(74 222 128 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(74 222 128 / 0);
+  }
+}
+.festive .activity-empty {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin-top: 0.4rem;
+}
+.festive .activity-list {
+  margin-top: 0.5rem;
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.3rem;
+  scrollbar-width: thin;
+}
+.festive .activity-item {
+  flex: none;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1.5px solid rgb(251 243 228 / 0.25);
+  border-radius: 10px;
+  font-size: 0.78rem;
+  min-width: 8.5rem;
+}
+.festive .activity-kind {
+  opacity: 0.75;
+}
+.festive .activity-amount {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.festive .activity-hash {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  opacity: 0.6;
+  font-size: 0.72rem;
+}
+.festive .activity-item.s-success .activity-status {
+  color: #86efac;
+}
+.festive .activity-item.s-failed .activity-status {
+  color: #fca5a5;
+}
+.festive .activity-item.s-created .activity-status,
+.festive .activity-item.s-inflight .activity-status {
+  color: #fde68a;
+}
+
+/* ------------------------------------------------------------------------------------------------
+   The tear-open envelope
+   ------------------------------------------------------------------------------------------------ */
+
+.festive .tear-wrap {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  transition: padding 0.6s ease;
+}
+.festive .tear-wrap[data-phase="opened"] {
+  padding-top: 42%;
+  padding-bottom: 22%;
+}
+.festive .tear-stage {
+  position: relative;
+  width: min(64vw, 15rem);
+  aspect-ratio: 2 / 3;
+  margin: 0 auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  display: block;
+  cursor: pointer;
+}
+.festive .tear-stage:disabled {
+  cursor: default;
+}
+.festive .tear-stage:focus-visible {
+  outline: 4px solid var(--env-accent);
+  outline-offset: 8px;
+  border-radius: 12px;
+}
+.festive .tear-stage > .layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.festive .tear-card {
+  position: absolute;
+  z-index: 1;
+  left: 9%;
+  right: 9%;
+  top: 8%;
+  bottom: 10%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.8rem;
+  text-align: center;
+  background: #fffaf0;
+  background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgb(43 27 23 / 0.05) 22px 23px);
+  border: 2px solid var(--env-accent);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.15);
+  transition: transform 0.75s cubic-bezier(0.2, 0.9, 0.25, 1.15) 0.3s;
+}
+.festive .tear-card .big {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 12vw, 3.2rem);
+  line-height: 1;
+  color: var(--env-deep);
+  font-variant-numeric: tabular-nums;
+}
+.festive .tear-body {
+  z-index: 2;
+  transition:
+    transform 0.6s ease 0.35s,
+    filter 0.6s ease 0.35s;
+  filter: drop-shadow(4px 6px 0 rgb(43 27 23 / 0.35));
+}
+.festive .tear-strip {
+  z-index: 3;
+  transform-origin: 85% 10%;
+  filter: drop-shadow(3px 3px 0 rgb(43 27 23 / 0.25));
+}
+.festive .tear-wrap[data-phase="idle"] .tear-stage:not(:disabled) {
+  animation: wiggle 3.2s ease-in-out infinite;
+}
+.festive .tear-wrap[data-phase="tearing"] .tear-strip,
+.festive .tear-wrap[data-phase="opened"] .tear-strip {
+  animation: tear-off 0.6s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+.festive .tear-wrap[data-phase="tearing"] .tear-stage {
+  animation: shake 0.35s ease-in-out;
+}
+.festive .tear-wrap[data-phase="opened"] .tear-card {
+  transform: translateY(-62%) rotate(-1.5deg);
+}
+.festive .tear-wrap[data-phase="opened"] .tear-body {
+  transform: translateY(14%);
+}
+/* Nothing left to open here (all opened, expired, not funded yet): look set aside, not tappable. */
+.festive .tear-wrap[data-dim] .tear-stage {
+  opacity: 0.72;
+  filter: grayscale(0.45);
+}
+/* Returning to an envelope you already opened: show it open, no motion. */
+.festive .tear-wrap[data-instant],
+.festive .tear-wrap[data-instant] * {
+  transition: none !important;
+}
+
+@keyframes tear-off {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  25% {
+    transform: rotate(-4deg) translate(-3px, -4px);
+  }
+  100% {
+    transform: translate(-45%, -80%) rotate(-32deg);
+    opacity: 0;
+  }
+}
+@keyframes wiggle {
+  0%,
+  86%,
+  100% {
+    transform: rotate(0);
+  }
+  89% {
+    transform: rotate(-3deg);
+  }
+  92% {
+    transform: rotate(3deg);
+  }
+  95% {
+    transform: rotate(-2deg);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px) rotate(-1deg);
+  }
+  75% {
+    transform: translateX(4px) rotate(1deg);
+  }
+}
+.festive .confetti {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 60%;
+  pointer-events: none;
+  z-index: 4;
+}
+.festive .confetti i {
+  position: absolute;
+  top: 40%;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: pop 1.1s ease-out 0.45s forwards;
+}
+@keyframes pop {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive *,
+  .festive *::before,
+  .festive *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .festive .tear-wrap[data-phase="tearing"] .tear-strip,
+  .festive .tear-wrap[data-phase="opened"] .tear-strip {
+    opacity: 0;
+  }
+  .festive .confetti {
+    display: none;
+  }
+}
+
+/* corner badge on every page */
+.mode-badge {
+  position: fixed;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 50;
+  padding: 0.2rem 0.55rem;
+  font: 800 0.7rem/1.4 ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
+  border-radius: 6px;
+  border: 1.5px solid currentColor;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.25);
+}
+.mode-badge.is-mock {
+  color: #7a4d00;
+  background: #fff1c2;
+}
+.mode-badge.is-live {
+  color: #0d6b3c;
+  background: #dcfce7;
+}

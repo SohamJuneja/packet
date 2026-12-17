@@ -2,7 +2,9 @@
 
 Red envelopes paid over [Nervos Fiber](https://github.com/nervosnetwork/fiber) on CKB testnet.
 
-This is the app scaffold: a typed Fiber RPC client (live and mock), SQLite storage, and a `/status` page. Packet features are not built yet.
+A sender funds a packet with one Fiber payment and shares a link; each person who opens it gets a share in about a second, no wallet needed, and later cashes out to any Fiber invoice. See [PROGRESS.md](PROGRESS.md) for what is built and the decisions behind it.
+
+Screens: `/` landing, `/new` make a packet, `/p/:id/fund` (sender: invoice QR, demo pay, share link), `/p/:id` (tear the envelope open), `/pocket` (balance, history, cash-out), `/status` (nodes).
 
 Stack: Next.js (App Router, TypeScript strict), Tailwind, Node's built-in `node:sqlite`, Vitest, pnpm. Requires Node 22.13 or newer.
 
@@ -11,8 +13,16 @@ Stack: Next.js (App Router, TypeScript strict), Tailwind, Node's built-in `node:
 ```bash
 pnpm install
 cp .env.example .env.local   # optional: the defaults below apply without it
-pnpm dev                     # http://localhost:3000 → /status
+pnpm dev                     # http://localhost:3000
 pnpm test                    # unit tests
+```
+
+### End-to-end check (mock)
+
+```bash
+pnpm build && pnpm start     # terminal 1, FIBER_MODE=mock (the default)
+pnpm e2e:mock                # terminal 2: prints a table and PASS/FAIL; BASE_URL overrides the target
+node scripts/screenshots.ts  # optional: 390 px screenshots into docs/screenshots (uses your installed Chrome)
 ```
 
 ### Mock mode (default)
@@ -46,6 +56,7 @@ The status page then shows a green **LIVE** badge. A node whose tunnel is down s
 | `FNN_SENDER_RPC`   | `http://127.0.0.1:8237` | sender node RPC (live mode)          |
 | `FNN_RECEIVER_RPC` | `http://127.0.0.1:8247` | receiver node RPC (live mode)        |
 | `DATA_DIR`         | `./data`                | folder for `packet.db` (SQLite, WAL) |
+| `DEMO_MAX_CKB`     | `888`                   | largest packet the demo wallet funds |
 
 Only `.env.example` is committed; `.env.local` and `data/` are git-ignored.
 
@@ -58,6 +69,12 @@ Only `.env.example` is committed; `.env.local` and `data/` are git-ignored.
 - `lib/fiber/hex.ts`: CKB ⇄ shannons and hex conversions, BigInt only.
 - `lib/db.ts`, `migrations/`: SQLite with numbered SQL migrations tracked in `PRAGMA user_version`.
 - `app/status`, `app/api/status`: node status page and its JSON.
+- `lib/split.ts`: the pure share-splitting function (lucky "double mean" or equal, seeded PRNG).
+- `lib/packets.ts`, `lib/pocket.ts`, `lib/payments.ts`: create/fund/claim, pockets and cash-outs, payment rows.
+- `lib/worker.ts` (started from `instrumentation.ts`): every second, follows invoices and payments on the nodes.
+- `app/api/*`: packets, claim, pay-demo, pocket, cash-out, activity. Errors are stable codes: `{ "error": "<code>" }`.
+- `app/_ui`, `app/p`, `app/new`, `app/pocket`: the screens; envelopes are hand-drawn SVG in `app/_ui/Envelope.tsx`.
+- `scripts/e2e-mock.ts`, `scripts/screenshots.ts`: checks run against a started server.
 
 Everything under `lib/fiber` and `lib/db.ts` imports `server-only`, so the build fails if a client component ever imports it: RPC URLs and client code cannot reach the browser.
 

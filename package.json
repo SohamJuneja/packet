@@ -11,7 +11,8 @@
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e:mock": "node scripts/e2e-mock.ts"
   },
   "dependencies": {
     "next": "^16.5.2",
@@ -26,6 +27,7 @@
     "@types/qrcode": "1.5.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "playwright-core": "1.55.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

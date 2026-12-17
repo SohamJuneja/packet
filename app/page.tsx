@@ -1,6 +1,59 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { THEMES } from "@/lib/validate";
+import { Envelope } from "./_ui/Envelope";
+import { TopBar } from "./_ui/TopBar";
 
-// Packet features are not built yet; the status page is the only screen for now.
 export default function Home() {
-  redirect("/status");
+  return (
+    <div className="festive">
+      <main className="page">
+        <TopBar />
+
+        <div className="hero-stack" aria-hidden>
+          {THEMES.map((t) => (
+            <Envelope key={t} theme={t} />
+          ))}
+        </div>
+
+        <h1 className="display text-center text-[2.1rem]">
+          Drop lucky money into any group chat. Everyone gets paid in a second, no wallet needed.
+        </h1>
+
+        <div className="mt-7 flex flex-col items-center gap-3">
+          <Link href="/new" className="btn block text-lg">
+            Make a Packet
+          </Link>
+          <p className="hand muted text-center">Hongbao · Shagun · Duit Raya · Lì xì</p>
+        </div>
+
+        <section className="card tilt-r mt-8">
+          <h2 className="display mb-3 text-xl">How it works</h2>
+          <ol className="steps">
+            <li>
+              <span>
+                <b>Fill it.</b> Pick an envelope, a total and how many people. Pay one Fiber invoice.
+              </span>
+            </li>
+            <li>
+              <span>
+                <b>Share the link</b> in Telegram, WhatsApp, anywhere.
+              </span>
+            </li>
+            <li>
+              <span>
+                <b>Tap to tear it open.</b> Each person gets a share in about a second, then cashes out to any Fiber invoice.
+              </span>
+            </li>
+          </ol>
+        </section>
+
+        <p className="muted mt-8 text-center text-sm">
+          Paid over Nervos Fiber on CKB testnet ·{" "}
+          <Link href="/status" className="link">
+            node status
+          </Link>
+        </p>
+      </main>
+    </div>
+  );
 }

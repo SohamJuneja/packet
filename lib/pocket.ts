@@ -285,6 +285,13 @@ export function failAndReverse(deps: Deps, paymentId: string, error: string | nu
   });
 }
 
+/** API reads call this so the pocket page sees a settled cash-out without waiting for the next worker tick. */
+export async function reconcilePocket(deps: Deps, token: string | undefined): Promise<void> {
+  const pocketId = pocketIdFor(token);
+  const pending = pocketId ? pendingCashout(deps.db, pocketId) : undefined;
+  if (pending) await reconcileCashout(deps, pending);
+}
+
 /** Worker: follow one pending cash-out on the hub. Errors (including "not found yet") leave it pending. */
 export async function reconcileCashout(deps: Deps, row: PaymentRow): Promise<void> {
   if (row.purpose !== "cashout" || !isPending(row.status)) return;
