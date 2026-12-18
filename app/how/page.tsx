@@ -25,7 +25,7 @@ export default function HowPage() {
       <main className="page">
         <TopBar />
         <h1 className="display mt-2 text-[2rem]">How Packet uses Fiber</h1>
-        <p className="muted mt-1">Lucky money for a group chat: one payment in, a share for everyone, cash out anywhere.</p>
+        <p className="muted mt-1">Lucky money for a group chat: one payment in, a share for everyone, cash out over Fiber.</p>
 
         <section className="card mt-5">
           <FlowDiagram />
