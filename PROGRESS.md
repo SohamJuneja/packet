@@ -12,6 +12,30 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
 
+## T8: README for judges
+
+`README.md` was rewritten for judges in the 12 requested sections. It contains no emojis and no em or en dashes; that was checked with a script.
+
+Decisions:
+
+1. **What replaced the old README.** The new README replaces the old developer README. Its useful parts moved in:
+   - how to run locally in mock mode;
+   - the env variable list;
+   - the repo layout;
+   - test commands.
+   The detailed Fiber RPC notes now live in the "How it uses Fiber" table.
+2. **Screenshots.** The six chosen are:
+   - landing;
+   - fund page (live);
+   - an opened envelope;
+   - pocket after a cash-out;
+   - the verify page;
+   - `/how`.
+   The last two are tall full-page captures, so they make the second row taller.
+3. **Placeholders.** `VIDEO_LINK_TODO` and `LIVE_STATS_TODO` are left in place, as asked.
+4. **`infra/`.** The README links to `infra/` for the Fiber node setup. It was not in the repository when this was written (Tejasv's part).
+5. **Wording.** "Try it in 60 seconds" uses the UI's own labels: "Make a Packet", "Pay with demo wallet", "My pocket", "Send to demo Fiber wallet".
+
 ## T7.1: VM paths
 
 The deploy kit now matches the VM.

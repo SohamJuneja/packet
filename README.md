@@ -1,99 +1,202 @@
 # Packet
 
-Red envelopes paid over [Nervos Fiber](https://github.com/nervosnetwork/fiber) on CKB testnet.
+Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any group chat: you pay one Fiber invoice, share a link, and each person who taps it gets a share they can cash out to any Fiber invoice, with no wallet needed to open it.
 
-A sender funds a packet with one Fiber payment and shares a link; each person who opens it gets a share in about a second, no wallet needed, and later cashes out to any Fiber invoice. See [PROGRESS.md](PROGRESS.md) for what is built and the decisions behind it.
+- Live on CKB testnet: https://packetfi.indiasouthcentral.cloudapp.azure.com
+- Demo video: VIDEO_LINK_TODO
 
-Screens: `/` landing, `/new` make a packet, `/p/:id/fund` (sender: invoice QR, demo pay, share link), `/p/:id` (tear the envelope open), `/pocket` (balance, history, cash-out), `/status` (nodes).
+## Try it in 60 seconds
 
-Stack: Next.js (App Router, TypeScript strict), Tailwind, Node's built-in `node:sqlite`, Vitest, pnpm. Requires Node 22.13 or newer.
+1. Open the live link and tap **Make a Packet**. Pick an envelope, a total (for example 8.8 CKB) and how many people (for example 4).
+2. On the next page, tap **Pay with demo wallet**. Our sender node pays the Fiber invoice and the packet goes live in about a second.
+3. Copy the share link and open it in a second browser or a private window. Tap the envelope to open it. Do it again in another private window to see a second share.
+4. In that window, go to **My pocket** and cash out to the demo Fiber wallet. The cash-out is a real Fiber payment from our hub node, and it shows as settled within a second.
+5. Visit `/how` for the live numbers, and once every envelope is opened, visit `/p/<id>/verify` and press **Verify** to recompute the split in your own browser.
 
-## Running locally
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/01-landing.png" width="200" alt="Landing page"></td>
+    <td><img src="docs/screenshots/04-fund-live.png" width="200" alt="Packet funded and live, ready to share"></td>
+    <td><img src="docs/screenshots/06-packet-opened.png" width="200" alt="An envelope just opened"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/07-pocket-cashed-out.png" width="200" alt="Pocket after a cash-out"></td>
+    <td><img src="docs/screenshots/12-verify-revealed.png" width="200" alt="In-browser fairness check"></td>
+    <td><img src="docs/screenshots/11-how.png" width="200" alt="How Packet uses Fiber, with live numbers"></td>
+  </tr>
+</table>
+
+## How it uses Fiber
+
+```mermaid
+flowchart LR
+  S["Sender wallet<br/>(any Fiber node)"] -- "pays one Fiber invoice" --> H["Packet hub node"]
+  H -- "split into shares" --> P[("Pockets<br/>custodial ledger")]
+  P -- "cash out: Fiber payment from the hub" --> I["Any Fiber invoice"]
+```
+
+We run three fnn nodes: a **hub** that receives funding and pays cash-outs, a **sender** that acts as the demo wallet, and a **receiver** that acts as the demo cash-out wallet. These are the fnn RPCs the app calls, and why:
+
+| RPC | Node | Why |
+| --- | --- | --- |
+| `new_invoice` | hub, receiver | The hub makes one invoice per packet for its exact total. The receiver makes the invoice for the demo cash-out. |
+| `get_invoice` | hub | Polled every second until the funding invoice is `Paid`. Only `Paid` makes a packet live. |
+| `send_payment` | sender, hub | The sender pays the funding invoice (demo wallet). The hub pays cash-outs. Before every cash-out we call it with `dry_run: true` to check a route exists without creating a payment. Every call sets `max_fee_amount` to 1% of the amount, at least 0.01 and at most 1 CKB. |
+| `get_payment` | sender, hub | Polled until `Success` or `Failed`. A payment the hub has never heard of returns an RPC error, which the lost-payment rule relies on. The node's own `created_at` and `last_updated_at` give the settle times we show. |
+| `parse_invoice` | hub | Reads a cash-out invoice before anything else happens: it must be `Fibt` (testnet), have an amount, and not have been used before. |
+| `cancel_invoice` | hub | Cancels a funding invoice that is two minutes past its expiry, so a stale packet stops being polled. |
+| `list_channels` | all | Channel state and balances for the `/status` page. |
+| `list_peers` | all | A `ChannelReady` channel counts as payable only if its peer is also connected. |
+| `node_info` | all | Version and pubkey for `/status`. In the lost-payment rule it also proves the hub is up when `get_payment` says "not found". |
+
+## Measured on testnet
+
+fnn v0.10.1, our three nodes on one VM:
+
+| Path | Time |
+| --- | --- |
+| Sender to hub | 255 ms |
+| Hub to receiver | 282 ms |
+| Sender to receiver via hub | 261 ms (318 ms after a reboot) |
+| Opening a channel | 87 s and 89 s |
+
+LIVE_STATS_TODO
+
+## Why Fiber and not L1
+
+Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone who has never used CKB would need a new cell for them, so it cannot exist on L1. On Fiber the same gift is a payment inside an open channel. It settles in about 300 ms and the fee is close to zero.
+
+## What is real and what is not
+
+- **Real:** funding a packet and cashing out are Fiber payments on CKB testnet, between real fnn nodes.
+- **Custodial:** opening a packet credits a pocket in our own ledger. It is not a Fiber payment per share. This is the same pattern as a Cashu mint, and as Fiber Link. It is what lets someone with no wallet open a share in one tap.
+- **The demo wallet** is our own sender node. Paying the funding invoice from any other Fiber node works the same way.
+- **Mock mode** (`FIBER_MODE=mock`) exists only for local development. It is three in-memory nodes, with no network. The live site runs `FIBER_MODE=live`.
+
+## Fairness
+
+- **Commit.** When a packet is made, the server picks a random secret and publishes its sha256 (the seed commit).
+- **Anchor.** When the funding invoice is paid, the server reads the current CKB testnet tip block. The split seed is sha256(secret, block hash). The block number and hash are stored and shown with a link to the explorer.
+- **Reveal.** Once every envelope is opened or the packet expires, the secret becomes public.
+- **Verify.** `/p/<id>/verify` runs the same split code in your browser. It checks that sha256(secret) matches the commit, and that the split gives exactly the shares that were handed out, in order.
+- **Current limit:** the server itself reads the tip, so a dishonest operator could retry funding until a block favours someone. The planned fix is to commit to a future block height when the packet is made, and use that block's hash, so the server has no choice.
+
+## Money safety
+
+- **Debit before send:** a cash-out debits the pocket and records the payment in one database transaction, before `send_payment` is called.
+- **Re-credit exactly once:** a failed cash-out is reversed by a conditional update, backed by a unique index on the reversal row.
+- **Timeouts never re-credit:** a timeout or network error leaves the cash-out pending. Only `Failed` from the node, or the rule below, gives money back.
+- **Lost-payment rule:** the hub may answer "not found" for 3 minutes in a row, with `node_info` succeeding each time. The cash-out is then failed and re-credited once. Any outage restarts the 3 minutes.
+- **Refunds:** when a packet expires, its unopened shares go back to the creator's pocket in one transaction, exactly once.
+- **Fee cap:** `max_fee_amount` is 1% of the amount, at least 0.01 CKB and at most 1 CKB.
+- **Rate limits per IP:**
+  - creating a packet: 10 per 10 minutes;
+  - demo funding: 5 per 10 minutes;
+  - opening: 30 per minute;
+  - cash-out: 10 per 10 minutes.
+- **No floats:** amounts are BigInt shannons, stored as text in SQLite.
+- **One pending cash-out per pocket**, and **one cash-out per invoice**.
+
+## Architecture
+
+One Next.js app talks JSON-RPC to the three fnn nodes on the same VM. It keeps its state in SQLite (`node:sqlite`, WAL). A worker inside the app runs every second: it follows funding invoices and payments, expires packets and pays refunds. Caddy terminates HTTPS in front.
+
+**Stack:**
+
+- Next.js 16 (App Router) and React 19
+- TypeScript
+- Tailwind CSS 4
+- SQLite via `node:sqlite`
+- Vitest
+- pnpm
+- Node 24 on the server; 22.13 or newer works locally
+- `@noble/hashes` for the browser-side fairness check
+
+**Repo layout:**
+
+| Path | What |
+| --- | --- |
+| `app/` | Pages, plus API routes under `app/api`. Pages: `/`, `/new`, `/p/[id]`, `/p/[id]/fund`, `/p/[id]/verify`, `/pocket`, `/how`, `/status`. Also link-preview images. |
+| `lib/fiber/` | `FiberClient` interface, live JSON-RPC client, mock nodes, wire decoders. |
+| `lib/packets.ts`, `lib/pocket.ts`, `lib/payments.ts` | Create, fund, open, refund; pockets and cash-outs. |
+| `lib/split.ts`, `lib/fair.ts` | The split and the fairness check. They are browser-safe, so the verify page uses the same code. |
+| `lib/worker.ts` | The one-second loop. |
+| `migrations/` | Numbered SQL migrations. |
+| `scripts/` | `e2e.ts` (mock or live), `live-probe.ts` (checks the real nodes), `screenshots.ts`. |
+| `deploy/` | Caddyfile, systemd unit, env template, deploy and backup scripts. |
+| `docs/screenshots/` | Screenshots. |
+
+### Run locally (mock mode)
+
+Requires Node 22.13 or newer, and pnpm (`corepack enable`).
 
 ```bash
 pnpm install
-cp .env.example .env.local   # optional: the defaults below apply without it
-pnpm dev                     # http://localhost:3000
-pnpm test                    # unit tests
+pnpm dev                     # http://localhost:3000, FIBER_MODE=mock by default
 ```
 
-### End-to-end check
+To check the whole flow against a production build:
 
 ```bash
-pnpm build && pnpm start     # terminal 1, FIBER_MODE=mock (the default)
-pnpm e2e:mock                # terminal 2: prints a table and PASS/FAIL; BASE_URL overrides the target
-node scripts/screenshots.ts  # optional: 390 px screenshots into docs/screenshots (uses your installed Chrome)
+pnpm build && pnpm start     # terminal 1
+pnpm e2e:mock                # terminal 2: 21 checks, prints PASS or FAIL
 ```
 
-Against a live server, `pnpm e2e:live` runs the same steps with small real amounts (8.8 CKB, 4 shares, 6 openers,
-a 1 CKB cash-out). `pnpm probe:live` checks the real nodes against every assumption the code makes about them
-(spends at most 0.51 CKB). Both are meant to run on the server; see [deploy/DEPLOY.md](deploy/DEPLOY.md).
+Settings are in `.env.example`:
 
-### Mock mode (default)
+- `FIBER_MODE`
+- the three `FNN_*_RPC` URLs
+- `DATA_DIR`
+- `PUBLIC_BASE_URL`
+- `DEMO_MAX_CKB`
+- `PACKET_TTL_MINUTES`
+- `TRUST_PROXY`
+- `CKB_RPC_URL`
 
-`FIBER_MODE=mock` (or unset) runs three in-memory Fiber nodes, `hub`, `sender` and `receiver`, with no network. They behave like fnn v0.10.1: invoices start `Open`, payments go `Created` → `Inflight` → `Success` in 200 to 400 ms, and paying the same invoice twice is refused. The status page shows a yellow **MOCK** badge.
+### Deploy
 
-### Live mode (real fnn nodes on the VPS)
+[deploy/DEPLOY.md](deploy/DEPLOY.md) has the exact first-time steps on Ubuntu 24.04:
 
-The three nodes listen for RPC on `127.0.0.1` on the VPS only. Forward their ports over SSH, then switch modes:
+1. Node 24 and Caddy.
+2. The `packetapp` user and `/opt/packetapp`.
+3. The `packet-web` service.
+4. HTTPS.
+5. Backups.
+6. The live probe and the live end-to-end run.
+
+The Fiber node setup is in [infra/](infra/).
+
+### Tests
 
 ```bash
-ssh -N -L 8227:127.0.0.1:8227 -L 8237:127.0.0.1:8237 -L 8247:127.0.0.1:8247 user@HOST
+pnpm test                    # 204 tests in 18 files
+pnpm typecheck
 ```
 
-In another terminal:
+What the tests cover:
 
-```bash
-FIBER_MODE=live pnpm dev
-```
+- the split, including its properties;
+- 100 concurrent opens;
+- cash-outs, including timeouts, refusals and replays;
+- refunds and the lost-payment rule;
+- stale funding;
+- fee caps and rate limits;
+- migrations;
+- the fairness check, including tampering;
+- the live probe, against a fake fnn.
 
-(On Windows PowerShell: `$env:FIBER_MODE="live"; pnpm dev`, or put `FIBER_MODE=live` in `.env.local`.)
+## Known limits and roadmap
 
-The status page then shows a green **LIVE** badge. A node whose tunnel is down shows as *Unreachable* with the error.
+- **Non-custodial claims** through the Fiber hosted LSP, so each share can be a real Fiber payment to the opener.
+- **A Telegram bot** that makes and opens packets inside the chat.
+- **RUSD stablecoin packets**, so a gift keeps its value.
+- **Block-height commitment** for the fairness anchor (see Fairness).
+- **Mainnet.**
+- **Today:** pockets are custodial. Rate limits are kept in memory for one process. The app runs as a single instance.
 
-### Environment
+## Team
 
-| Variable           | Default                 | Meaning                              |
-| ------------------ | ----------------------- | ------------------------------------ |
-| `FIBER_MODE`       | `mock`                  | `mock` or `live`                     |
-| `FNN_HUB_RPC`      | `http://127.0.0.1:8227` | hub node RPC (live mode)             |
-| `FNN_SENDER_RPC`   | `http://127.0.0.1:8237` | sender node RPC (live mode)          |
-| `FNN_RECEIVER_RPC` | `http://127.0.0.1:8247` | receiver node RPC (live mode)        |
-| `DATA_DIR`         | `./data`                | folder for `packet.db` (SQLite, WAL) |
-| `DEMO_MAX_CKB`     | `200`                   | largest packet the demo wallet funds |
-| `PUBLIC_BASE_URL`  | (unset)                 | public origin for share links; dev falls back to the browser origin |
-| `PACKET_TTL_MINUTES` | `1440`                | how long a funded packet stays open; unopened shares then return to the creator's pocket |
-| `TRUST_PROXY`      | (unset)                 | `1` behind Caddy: rate limits use the last `X-Forwarded-For` entry |
-| `CKB_RPC_URL`      | `https://testnet.ckbapp.dev` | CKB node whose tip block anchors each split when a packet is funded; `off` disables it |
-
-Only `.env.example` is committed; `.env.local` and `data/` are git-ignored.
-
-## Layout
-
-- `lib/fiber/client.ts`: the `FiberClient` interface, parsed types (bigint amounts) and `FiberRpcError`.
-- `lib/fiber/live.ts`, `lib/fiber/wire.ts`: JSON-RPC client for real nodes and the decoders for their replies.
-- `lib/fiber/mock*.ts`: in-memory nodes sharing one registry, and the seeded mock network.
-- `lib/fiber/nodes.ts`: picks mock or live clients for `hub`, `sender`, `receiver`.
-- `lib/fiber/hex.ts`: CKB ⇄ shannons and hex conversions, BigInt only.
-- `lib/db.ts`, `migrations/`: SQLite with numbered SQL migrations tracked in `PRAGMA user_version`.
-- `app/status`, `app/api/status`: node status page and its JSON.
-- `lib/split.ts`: the pure share-splitting function (lucky "double mean" or equal, seeded PRNG).
-- `lib/packets.ts`, `lib/pocket.ts`, `lib/payments.ts`: create/fund/claim, pockets and cash-outs, payment rows.
-- `lib/worker.ts` (started from `instrumentation.ts`): every second, follows invoices and payments on the nodes.
-- `app/api/*`: packets, claim, pay-demo, pocket, cash-out, activity. Errors are stable codes: `{ "error": "<code>" }`.
-- `app/_ui`, `app/p`, `app/new`, `app/pocket`: the screens; envelopes are hand-drawn SVG in `app/_ui/Envelope.tsx`.
-- `lib/split.ts`, `lib/fair.ts`: isomorphic (no Node APIs), so `/p/:id/verify` recomputes the split in the browser with the same code. `lib/ckb-chain.ts` reads the CKB tip header.
-- `app/how`: "How Packet uses Fiber" with live numbers (`lib/stats.ts`). `app/opengraph-image.tsx` and `app/p/[id]/opengraph-image.tsx`: link previews.
-- `lib/rate-limit.ts`: in-memory per-IP limits (create, pay-demo, claim, cash-out), 429 `{"error":"rate_limited"}`.
-- `scripts/e2e.ts` (mock or live), `scripts/live-probe.ts`, `scripts/screenshots.ts`: checks run against a started server or the real nodes.
-- `deploy/`: Caddyfile, systemd unit, env template, deploy and backup scripts, and `DEPLOY.md` for a first install.
-
-Everything under `lib/fiber` and `lib/db.ts` imports `server-only`, so the build fails if a client component ever imports it: RPC URLs and client code cannot reach the browser.
-
-## Fiber RPC notes (fnn v0.10.1)
-
-- JSON-RPC 2.0 over HTTP POST; `params` is `[{ ... }]`, or `[]` for `node_info` and `list_peers`.
-- Every number is a `0x` hex string. Amounts are shannons (1 CKB = 100,000,000).
-- Pubkeys have no `0x`; payment hashes do. Testnet invoice currency is `Fibt`.
-- Only invoice status `Paid` means funded. `send_payment` returns `Created`; poll `get_payment` until `Success` or `Failed`.
-- A `ChannelReady` channel is payable only if its peer also appears in `list_peers`.
+- Soham Juneja: product, app.
+- Tejasv Singh: Fiber nodes, infrastructure, video.
