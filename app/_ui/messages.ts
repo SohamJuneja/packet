@@ -29,6 +29,8 @@ export const MESSAGES: Record<string, string> = {
   invalid_thanks: "Write a short thank-you, up to 60 characters.",
   not_claimed: "Open an envelope first, then you can say thanks.",
   thanks_locked: "Your thank-you can no longer be changed.",
+  invalid_telegram: "Telegram could not confirm your account. Close the Mini App and open it again.",
+  stale_telegram: "This Telegram session is more than a day old. Close the Mini App and open it again.",
   rate_limited: "That's a lot of tries in a short time. Please wait a few minutes and try again.",
 };
 

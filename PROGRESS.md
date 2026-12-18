@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T10)
+# Packet: progress (T3 to T11)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,44 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T11: Telegram Mini App
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **277 passed** in 26 files (253 before, 24 new in `lib/t11-telegram.test.ts`) |
+| Typecheck, build | clean |
+| End-to-end (mock, Telegram env unset) | **PASS, 26/26** |
+| Feature off (env unset, `next start`) | `/tg` 404, `POST /api/tg/session` 404, no "Share as Telegram Mini App", no `telegramAppUrl` in the packet JSON, no Telegram line on `/how`, a claim carrying `initData` but no name is refused with `invalid_name` exactly as before |
+| Browser run (Chrome, mock, env set, `telegram-web-app.js` replaced by a stub holding server-signed initData) | 19/19: fund page button links `https://t.me/packet_test_bot/open?startapp=<id>`; `/tg` routes to `/p/<id>`; no name prompt, "Opening as Mei (your Telegram name)"; 3 CKB opened; `ready`, `expand`, header and background colour, `haptic:success` called; a second device for the same Telegram account gets the same pocket and sees "You already opened this: 3 CKB" and the balance; the same account claiming from a clean cookie jar gets 409 `already_claimed`; tampered initData 401 `invalid_telegram`; 25 h old initData 401 `stale_telegram`; another Telegram user can open; the web page still asks for a name |
+
+The feature is on only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_APP_SHORT_NAME` are all set. `telegramConfig()` returns null otherwise, and every new code path checks it first.
+
+What was built:
+
+1. **`/tg`.** A server page that is a 404 when the env is unset. The client part loads `https://telegram.org/js/telegram-web-app.js` (only on this page), calls `ready()` and `expand()`, sets Telegram's header and background colour to the page's paper colour, POSTs `initData` as JSON to `/api/tg/session`, keeps `initData` and the first name in `sessionStorage` for that Mini App tab, then `router.replace("/p/<start_param>")`. A `start_param` that is not a packet id goes to `/pocket`.
+2. **`POST /api/tg/session`** (`lib/telegram.ts`):
+   - `validateInitData` follows Telegram's spec for bot-token validation: data-check-string of every field except `hash`, sorted by key, `key=value` joined by `\n`; `secret_key = HMAC_SHA256("WebAppData", bot_token)`; the hex hash is compared with `timingSafeEqual`; `auth_date` older than 24 h is refused (and more than 5 minutes in the future).
+   - On success it finds or creates the pocket for that Telegram user id (`pockets.telegram_user_id`, partial UNIQUE), sets the `packet_pocket` cookie and returns `{ firstName, packetId }`.
+   - 404 when the env is unset. Rate limited (`TG_SESSION_LIMIT`, 30 per 10 minutes).
+   - Nothing logs initData or the token. A test spies on `console` during valid, tampered and junk sessions and checks the four Telegram files contain no `console.` call.
+3. **Opening inside Telegram.** The open page sees `initData` (from `Telegram.WebApp` or the tab's `sessionStorage`), shows "Opening as <first name> (your Telegram name)" with no prompt, and sends `{ initData }` to the claim route instead of `{ name }`. The claim route validates it, uses the signed Telegram first name (cleaned, cut to 40 code points) and the Telegram pocket, and passes `telegramUserId` to `claimPacket`. `claimPacket` refuses a second claim by the same Telegram user on that packet (`already_claimed` with the first amount), on top of the per-pocket rule; the partial unique index `claims_one_per_telegram_user` backs it in the database. `HapticFeedback.notificationOccurred` fires on the result. Outside Telegram the request and the flow are as before.
+4. **Fund page.** "Share as Telegram Mini App" under the Telegram and WhatsApp buttons, sharing `https://t.me/<bot>/<app>?startapp=<packetId>`. The link comes from the packet JSON field `telegramAppUrl`, present only when the env is set.
+5. **`/how` and README.** "Inside Telegram, each Telegram account can open a packet once, and the pocket follows the account." README also lists the three optional env vars, the Telegram tests, and the test count; `.env.example` and `deploy/app.env.example` have the three vars commented out.
+
+Migration `007_telegram.sql`: `pockets.telegram_user_id INTEGER` with `UNIQUE ... WHERE telegram_user_id IS NOT NULL`, and `claims.telegram_user_id INTEGER` with `UNIQUE (packet_id, telegram_user_id) WHERE telegram_user_id IS NOT NULL`. Both are plain `ALTER TABLE ADD COLUMN`, no table rebuild.
+
+### Decisions (T11)
+
+1. **Two existing test lines changed only because a migration was added**: `lib/migrations.test.ts` expects `[3, 4, 5, 6, 7]` (was `[3, 4, 5, 6]`), and `lib/t93-occasion.test.ts` expects `[5, 6, 7]` and version 7 (was `[5, 6]` and 6). No assertion was weakened.
+2. **The Telegram pocket token is derived, not stored.** It is `base64url(HMAC_SHA256(HMAC_SHA256("PacketTelegramPocket", bot_token), "tg-pocket:" + user_id))`: 43 characters like any pocket token, so the database still keeps only its sha256 and every pocket feature (cash-out, pocket link, pass it on) works unchanged. The same account gets the same pocket on any device. Changing the bot token changes the derived token: the old pocket keeps its money but is no longer reachable from Telegram (its pocket link still works), and the Telegram id link moves to the new pocket. Anyone with the bot token can compute these tokens; the bot token already lets its holder forge initData, so it is treated as the server secret it is.
+3. **The claim route accepts `initData` itself**, not only `/api/tg/session`. Telegram Web runs Mini Apps in an iframe where a SameSite=Lax cookie may not be stored; validating initData on the claim keeps opening working there. The cookie is still set whenever the browser allows it.
+4. **The per-Telegram-user rule applies to claims made inside Telegram.** A person who opened a packet on the web with a cookie pocket and then opens it in Telegram is a different pocket and has no Telegram id on the first claim, so they can open a second share. The task asked for the Telegram rule on top of the per-pocket rule, and web claims carry no identity to link.
+5. **The `/how` Telegram line shows only when the env is set**, so that with the env unset nothing changes, as asked. The README states it always, under the optional Telegram feature.
+6. **The Telegram script loads only on `/tg`.** Regular pages never fetch it; the open page reads `window.Telegram` after a client-side route from `/tg`, or the `sessionStorage` copy after a reload in the Mini App.
+7. **Theme colours**: Telegram's header and background are set to the Packet paper colour (`#fbf3e4`) rather than following Telegram's theme, because the envelope art and text colours are designed for that background.
+8. **auth_date in the future** by more than 5 minutes is refused as `invalid_telegram`, to allow clock skew but not a far-future date that would outlive the 24 h window.
+9. **No new screenshots** in `docs/screenshots/`: the Mini App screens were checked in a browser run with a stubbed Telegram script; the images stayed in the scratchpad.
 
 ## T10: pass it on and thanks
 

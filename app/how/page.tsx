@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { fiberMode } from "@/lib/fiber/nodes";
 import { fiberStats, settleSentence } from "@/lib/stats";
+import { telegramConfig } from "@/lib/telegram";
+import { TELEGRAM_HOW_LINE } from "@/lib/telegram-copy";
 import { SiteFooter } from "../_ui/Footer";
 import { TopBar } from "../_ui/TopBar";
 
@@ -15,6 +17,7 @@ export const metadata: Metadata = {
 export default function HowPage() {
   const stats = fiberStats(getDb());
   const mock = fiberMode() === "mock";
+  const telegram = telegramConfig() !== null;
   const ms = (v: number | null) => (v === null ? "–" : `${v.toLocaleString("en-US")} ms`);
 
   return (
@@ -56,6 +59,11 @@ export default function HowPage() {
             <b>Not a payment:</b> opening a packet credits a pocket in our own ledger. It is custodial, like a Cashu
             mint, and not a Fiber payment per share. That is what lets someone with no wallet open it in a tap.
           </p>
+          {telegram && (
+            <p data-testid="telegram-line">
+              <b>Telegram:</b> {TELEGRAM_HOW_LINE}
+            </p>
+          )}
           <p>
             <b>The demo wallets</b> are our own sender and receiver nodes, so judges can try it without a Fiber wallet.
           </p>

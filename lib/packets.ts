@@ -19,6 +19,7 @@ import {
 } from "./payments";
 import { split, type SplitMode } from "./split";
 import { THANKS_EDIT_MS } from "./thanks-rules";
+import { miniAppLink, telegramConfig } from "./telegram";
 import { publicBaseUrl } from "./urls";
 import type { NewPacket, Theme } from "./validate";
 
@@ -415,7 +416,14 @@ export type ClaimResult =
  * expires_at, the pocket must not have claimed it yet; take the lowest unclaimed share, record the claim,
  * credit the pocket with a ledger row, and mark the packet exhausted when that was the last share.
  */
-export async function claimPacket(deps: Deps, id: string, pocketToken: string, name: string): Promise<ClaimResult> {
+export async function claimPacket(
+  deps: Deps,
+  id: string,
+  pocketToken: string,
+  name: string,
+  /** T11: set when the claim comes from a validated Telegram Mini App session. One claim per Telegram user. */
+  opts: { telegramUserId?: number } = {},
+): Promise<ClaimResult> {
   if (!TOKEN_RE.test(pocketToken)) throw new Error("claimPacket: bad pocket token");
   const fresh = await reconcilePacket(deps, id);
   if (!fresh) return { ok: false, code: "not_found" };
@@ -428,6 +436,12 @@ export async function claimPacket(deps: Deps, id: string, pocketToken: string, n
       .prepare("SELECT amount_shannons FROM claims WHERE packet_id = ? AND pocket_id = ?")
       .get(id, pocketId) as { amount_shannons: string } | undefined;
     if (prior) return { ok: false, code: "already_claimed", amountShannons: BigInt(prior.amount_shannons) };
+    if (opts.telegramUserId !== undefined) {
+      const tgPrior = db
+        .prepare("SELECT amount_shannons FROM claims WHERE packet_id = ? AND telegram_user_id = ?")
+        .get(id, opts.telegramUserId) as { amount_shannons: string } | undefined;
+      if (tgPrior) return { ok: false, code: "already_claimed", amountShannons: BigInt(tgPrior.amount_shannons) };
+    }
 
     switch (row.status) {
       case "awaiting_funding":
@@ -463,8 +477,8 @@ export async function claimPacket(deps: Deps, id: string, pocketToken: string, n
     if (took.changes !== 1) throw new Error("share was taken inside the transaction");
 
     db.prepare(
-      "INSERT INTO claims (packet_id, share_idx, pocket_id, name, amount_shannons, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).run(id, share.idx, pocketId, name, share.amount_shannons, at);
+      "INSERT INTO claims (packet_id, share_idx, pocket_id, name, amount_shannons, created_at, telegram_user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ).run(id, share.idx, pocketId, name, share.amount_shannons, at, opts.telegramUserId ?? null);
 
     const amount = BigInt(share.amount_shannons);
     creditPocket(db, pocketId, amount, "claim", id, at);
@@ -540,6 +554,8 @@ export interface PacketView {
   isOwner: boolean;
   /** Absolute share link from PUBLIC_BASE_URL; null when unset (the browser then uses its own origin, dev only). */
   shareUrl: string | null;
+  /** T11: the Telegram Mini App link for this packet. Present only when the Telegram env is set. */
+  telegramAppUrl?: string;
   /** Only for the owner. */
   owner: null | {
     invoice: string;
@@ -631,6 +647,7 @@ export function packetView(
     };
   }
 
+  const tg = telegramConfig();
   return {
     id: row.id,
     theme: row.theme,
@@ -667,6 +684,7 @@ export function packetView(
       : { claimed: false },
     isOwner: owner,
     shareUrl: publicBaseUrl() ? `${publicBaseUrl()}/p/${row.id}` : null,
+    ...(tg ? { telegramAppUrl: miniAppLink(tg, row.id) } : {}),
     owner: ownerView,
     fair: fairView(db, row),
   };

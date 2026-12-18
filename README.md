@@ -26,6 +26,7 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 - **Thank-you notes.** After opening, an opener can leave one note of up to 60 characters for the sender, editable for 10 minutes. It shows under their row in the opened list, next to their name on the big screen, and on the sender's page.
 - **My packets.** `/pocket` lists the packets this pocket created, with status, how many were opened, and any refund. The header links to it.
 - **Pocket link.** People often open a packet inside the Telegram or WhatsApp browser, then come back later in their usual browser, which has no pocket. Right after opening an envelope, and on **My pocket**, you can copy a private link, `/pocket/restore#<secret>`, that opens the same pocket in any browser. The secret sits after the `#`, which browsers never send to a server, so it is not in our logs or in any query string. Anyone with the link can spend the pocket, and the page says so. If the other browser already has a different pocket, it asks which one to keep. Pockets are never merged.
+- **Telegram Mini App** (optional, on only when `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_APP_SHORT_NAME` are set). The fund page adds **Share as Telegram Mini App**, a link of the form `https://t.me/<bot>/<app>?startapp=<packetId>`. It opens `/tg` inside Telegram, which checks Telegram's signed `initData` on the server (HMAC with the bot token, constant-time compare, at most 24 hours old) and goes to the packet. There is no name prompt: the Telegram first name is used. Inside Telegram, each Telegram account can open a packet once, and the pocket follows the account. Outside Telegram nothing changes.
 - **Big screen mode.** `/p/<id>/screen` is a full-screen page for a stream, a meetup or an event. It shows the envelope, the sender's message, a large QR code of the share link, "X of N opened" updated every second, and each opener's first name and amount as they open. When the last envelope is opened, the luckiest is crowned. It is read-only, it turns animation off for people who ask for reduced motion, and the fund page links to it as **Show on a big screen**.
 - **Refunds.** Unopened shares go back to the creator's pocket when the packet expires.
 - **A split you can check**, at `/p/<id>/verify` (see Fairness).
@@ -187,6 +188,7 @@ Settings are in `.env.example`:
 - `TRUST_PROXY`
 - `CKB_RPC_URL`
 - `HUB_P2P_ADDRESS` (optional)
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_APP_SHORT_NAME` (optional, all three turn on the Mini App)
 
 ### Deploy
 
@@ -204,7 +206,7 @@ The Fiber node setup is in [infra/](infra/).
 ### Tests
 
 ```bash
-pnpm test                    # 253 tests in 25 files
+pnpm test                    # 277 tests in 26 files
 pnpm typecheck
 ```
 
@@ -221,12 +223,13 @@ What the tests cover:
 - the pocket link: restoring, bad tokens, never merging, and the token staying out of logs and query strings;
 - the big screen page: read-only, linked from the fund page, reduced motion;
 - the settle time sentence on `/how`;
+- the Telegram Mini App: valid initData accepted, tampered or stale initData refused, one claim per Telegram account, the pocket reused across sessions, and nothing changed with the env unset;
 - the live probe, against a fake fnn.
 
 ## Known limits and roadmap
 
 - **Non-custodial claims** through the Fiber hosted LSP, so each share can be a real Fiber payment to the opener.
-- **A Telegram bot** that makes and opens packets inside the chat.
+- **A Telegram bot** that makes packets inside the chat (opening already works as a Mini App).
 - **RUSD stablecoin packets**, so a gift keeps its value.
 - **Block-height commitment** for the fairness anchor (see Fairness).
 - **Mainnet.**

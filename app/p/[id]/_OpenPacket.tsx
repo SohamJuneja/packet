@@ -10,6 +10,7 @@ import { messageFor } from "../../_ui/messages";
 import { PocketLink } from "../../_ui/PocketLink";
 import { POCKET_FUNDED_LABEL, PassItOn } from "../../_ui/PassItOn";
 import { SayThanks } from "../_Thanks";
+import { telegramFirstName, telegramHaptic, telegramInitData } from "../../_ui/telegram";
 import { THEME_INFO, themeVars } from "../../_ui/themes";
 import { TopBar } from "../../_ui/TopBar";
 import { postJson, usePoll } from "../../_ui/usePoll";
@@ -33,8 +34,17 @@ export default function OpenPacketPage() {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [nameError, setNameError] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
+  // T11: the signed Telegram initData when this runs inside the Mini App. Null on the web.
+  const [tgInit, setTgInit] = useState<string | null>(null);
 
   useEffect(() => {
+    const init = telegramInitData();
+    if (init) {
+      // Inside Telegram: no name prompt. The server uses the signed Telegram first name.
+      setTgInit(init);
+      setName(telegramFirstName() ?? "you");
+      return;
+    }
     try {
       const saved = localStorage.getItem(NAME_KEY);
       if (saved) setName(saved);
@@ -74,16 +84,18 @@ export default function OpenPacketPage() {
 
   async function open() {
     if (!canOpen) return;
-    const who = (editingName ? draft : name ?? draft).trim();
-    if (!who) {
+    const who = tgInit ? (name ?? "") : (editingName ? draft : name ?? draft).trim();
+    if (!who && !tgInit) {
       setNameError(true);
       nameInput.current?.focus();
       return;
     }
-    try {
-      localStorage.setItem(NAME_KEY, who);
-    } catch {
-      // ignore
+    if (!tgInit) {
+      try {
+        localStorage.setItem(NAME_KEY, who);
+      } catch {
+        // ignore
+      }
     }
     setName(who);
     setEditingName(false);
@@ -93,7 +105,7 @@ export default function OpenPacketPage() {
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const [res] = await Promise.all([
-      postJson<{ amountCkb?: string }>(`/api/packets/${id}/claim`, { name: who }).catch(() => null),
+      postJson<{ amountCkb?: string }>(`/api/packets/${id}/claim`, tgInit ? { initData: tgInit } : { name: who }).catch(() => null),
       new Promise((r) => setTimeout(r, reduced ? 0 : 650)),
     ]);
 
@@ -101,9 +113,11 @@ export default function OpenPacketPage() {
       setAmount(res.body.amountCkb);
       setAgain(res.body.error === "already_claimed");
       setPhase("opened");
+      if (tgInit) telegramHaptic(res.status === 200 ? "success" : "warning");
     } else {
       setRefusal(res?.body.error ?? "node_unavailable");
       setPhase("idle");
+      if (tgInit) telegramHaptic("error");
     }
     void refresh();
   }
@@ -185,6 +199,10 @@ export default function OpenPacketPage() {
                 {nameError && <p className="err">{messageFor("invalid_name")}</p>}
                 <p className="hint">Then tap the envelope.</p>
               </div>
+            ) : tgInit ? (
+              <p className="muted">
+                Opening as <b>{name}</b> (your Telegram name)
+              </p>
             ) : (
               <p className="muted">
                 Opening as <b>{name}</b> ·{" "}

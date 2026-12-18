@@ -238,6 +238,17 @@ function Share({ packet, url }: { packet: PacketJson; url: string }) {
             Share to WhatsApp
           </a>
         </div>
+        {packet.telegramAppUrl && (
+          <a
+            className="btn tg small block"
+            href={`https://t.me/share/url?url=${encodeURIComponent(packet.telegramAppUrl)}&text=${encodeURIComponent(text)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="share-mini-app"
+          >
+            Share as Telegram Mini App
+          </a>
+        )}
       </div>
       <a className="btn plain small block" href={`/p/${packet.id}/screen`} target="_blank" rel="noopener">
         Show on a big screen

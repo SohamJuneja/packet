@@ -136,8 +136,8 @@ describe("migration 005 on a populated database", () => {
     db.close();
 
     db = openDb(data, v4); // reopen at v4, then run the real migrations directory
-    expect(migrate(db)).toEqual([5, 6]); // T10: 006 follows 005
-    expect(schemaVersion(db)).toBe(6); // T10: 006 follows 005
+    expect(migrate(db)).toEqual([5, 6, 7]); // T10: 006 follows 005; T11: 007
+    expect(schemaVersion(db)).toBe(7); // T10: 006; T11: 007
 
     const after = db.prepare("SELECT * FROM packets ORDER BY id").all() as Record<string, unknown>[];
     // T10: migration 006 also runs here and adds funding_source, 'fiber' for every packet made before it

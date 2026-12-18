@@ -22,6 +22,8 @@ export const LIMITS = {
 export const RESTORE_LIMIT: Limit = { name: "pocket-restore", max: 10, windowMs: 10 * 60_000 };
 /** T10 thank-you notes (saving or editing). Also kept out of LIMITS. */
 export const THANKS_LIMIT: Limit = { name: "thanks", max: 20, windowMs: 10 * 60_000 };
+/** T11 Telegram Mini App sessions. Also kept out of LIMITS. */
+export const TG_SESSION_LIMIT: Limit = { name: "tg-session", max: 30, windowMs: 10 * 60_000 };
 
 type Store = Map<string, number[]>;
 const globalForLimits = globalThis as typeof globalThis & { __packetRateLimits?: Store };
@@ -46,7 +48,7 @@ export function hit(limit: Limit, key: string, now = Date.now(), s: Store = stor
 }
 
 function sweep(s: Store, now: number): void {
-  const longest = Math.max(RESTORE_LIMIT.windowMs, THANKS_LIMIT.windowMs, ...Object.values(LIMITS).map((l) => l.windowMs));
+  const longest = Math.max(RESTORE_LIMIT.windowMs, THANKS_LIMIT.windowMs, TG_SESSION_LIMIT.windowMs, ...Object.values(LIMITS).map((l) => l.windowMs));
   for (const [id, times] of s) if (times.every((t) => now - t >= longest)) s.delete(id);
 }
 

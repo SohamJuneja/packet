@@ -23,6 +23,8 @@ export interface PacketJson {
     | { claimed: true; amountCkb: string; name: string; thanks?: string; thanksEditableUntil?: number };
   isOwner: boolean;
   shareUrl: string | null;
+  /** T11: present only when the Telegram Mini App env is set. */
+  telegramAppUrl?: string;
   owner: null | {
     invoice: string;
     paymentHash: string;
