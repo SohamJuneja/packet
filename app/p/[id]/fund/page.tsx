@@ -35,7 +35,8 @@ export default function FundPage() {
     );
   }
 
-  const shareUrl = `${origin}/p/${packet.id}`;
+  // PUBLIC_BASE_URL from the server; the browser's own origin only as a dev fallback.
+  const shareUrl = packet.shareUrl ?? `${origin}/p/${packet.id}`;
   return (
     <Shell theme={packet.theme}>
       <div className="flex items-center gap-4">
@@ -58,8 +59,15 @@ export default function FundPage() {
           <p className="muted mt-1">
             {packet.fundedAt === null
               ? "The invoice ran out before it was paid. Nothing was charged."
-              : "It was live for 24 hours. Unopened envelopes stay with Packet for now."}
+              : packet.owner?.refund
+                ? `Its time ran out. ${packet.owner.refund.shares} unopened ${packet.owner.refund.shares === 1 ? "share" : "shares"}, ${packet.owner.refund.amountCkb} CKB, returned to your pocket.`
+                : "Its time ran out, and every envelope had been opened."}
           </p>
+          {packet.owner?.refund && (
+            <Link href="/pocket" className="btn gold mt-4 block">
+              See my pocket
+            </Link>
+          )}
           <Link href="/new" className="btn mt-4 block">
             Make a new one
           </Link>

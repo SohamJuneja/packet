@@ -22,7 +22,13 @@ interface PocketJson {
   name: string | null;
   balanceCkb: string;
   balanceShannons: string;
-  history: { kind: "claim" | "cashout" | "cashout_reversal"; amountCkb: string; signed: string; label: string; at: number }[];
+  history: {
+    kind: "claim" | "cashout" | "cashout_reversal" | "refund";
+    amountCkb: string;
+    signed: string;
+    label: string;
+    at: number;
+  }[];
   cashouts: Cashout[];
   pending: Cashout | null;
 }

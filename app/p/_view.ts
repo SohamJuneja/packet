@@ -18,6 +18,7 @@ export interface PacketJson {
   claims: { name: string; amountCkb: string; at: number; luckiest: boolean }[];
   you: { claimed: false } | { claimed: true; amountCkb: string; name: string };
   isOwner: boolean;
+  shareUrl: string | null;
   owner: null | {
     invoice: string;
     paymentHash: string;
@@ -27,5 +28,6 @@ export interface PacketJson {
       allowed: boolean;
       payment: null | { status: "Created" | "Inflight" | "Success" | "Failed"; error: string | null; settleMs: number | null };
     };
+    refund: null | { shares: number; amountCkb: string };
   };
 }

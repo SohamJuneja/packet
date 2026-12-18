@@ -3,6 +3,7 @@ import { appDeps } from "@/lib/app-deps";
 import { error, json, readJson } from "@/lib/http";
 import { formatCkb } from "@/lib/money";
 import { POCKET_COOKIE, requestCashout, type CashoutCode } from "@/lib/pocket";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ const STATUS: Record<CashoutCode, number> = {
 };
 
 export async function POST(req: Request) {
+  const limited = rateLimited(req, LIMITS.cashout);
+  if (limited) return limited;
   const body = await readJson(req);
   if (!body) return error("invalid_request", 400, { message: "Send a JSON body." });
   const token = (await cookies()).get(POCKET_COOKIE)?.value;

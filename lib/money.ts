@@ -30,4 +30,13 @@ export function formatCkbShort(shannons: bigint): string {
   return shannonsToCkb((shannons / UNIT_SHANNONS) * UNIT_SHANNONS);
 }
 
+/** Always two decimals, for amounts that are whole 0.01 CKB units: 2140000000n -> "21.40". */
+export function formatCkb2(shannons: bigint): string {
+  const units = shannons / UNIT_SHANNONS;
+  const whole = units / 100n;
+  const cents = (units % 100n).toString().padStart(2, "0");
+  const rest = shannons % UNIT_SHANNONS === 0n ? "" : (shannons % UNIT_SHANNONS).toString().padStart(6, "0").replace(/0+$/, "");
+  return `${whole}.${cents}${rest}`;
+}
+
 export { SHANNONS_PER_CKB };

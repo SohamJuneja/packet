@@ -6,12 +6,15 @@ import { formatCkb } from "@/lib/money";
 import { claimPacket } from "@/lib/packets";
 import { POCKET_COOKIE } from "@/lib/pocket";
 import { validateName } from "@/lib/validate";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 const STATUS = { not_found: 404, not_live: 409, expired: 410, already_claimed: 409, all_opened: 409 } as const;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const limited = rateLimited(req, LIMITS.claim);
+  if (limited) return limited;
   const { id } = await params;
   const body = await readJson(req);
   if (!body) return error("invalid_request", 400, { message: "Send a JSON body." });

@@ -60,8 +60,16 @@ export function packetInput(over: Partial<NewPacket> = {}): NewPacket {
   };
 }
 
+/** A packet with no owner pocket (the T3-T5 shape; those tests count pockets). */
 export async function newPacket(h: Harness, over: Partial<NewPacket> = {}) {
   return createPacket(h, packetInput(over));
+}
+
+/** Creates a packet the way the API does since T6: the creator has a pocket (returned as ownerPocketToken). */
+export async function newOwnedPacket(h: Harness, over: Partial<NewPacket> = {}) {
+  const ownerPocketToken = randomToken();
+  const created = await createPacket(h, packetInput(over), ownerPocketToken);
+  return { ...created, ownerPocketToken };
 }
 
 export { randomToken };

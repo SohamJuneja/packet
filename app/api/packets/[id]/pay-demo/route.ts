@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { appDeps } from "@/lib/app-deps";
 import { error, json } from "@/lib/http";
 import { ownerCookieName, payDemo } from "@/lib/packets";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ const STATUS: Record<string, number> = {
 };
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const limited = rateLimited(req, LIMITS.payDemo);
+  if (limited) return limited;
   if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return error("invalid_request", 400);
   const { id } = await params;
   const ownerToken = (await cookies()).get(ownerCookieName(id))?.value;

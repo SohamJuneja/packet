@@ -21,6 +21,8 @@ export interface PaymentRow {
   created_at: number;
   settled_at: number | null;
   settle_ms: number | null;
+  /** First time (ms) the hub confirmed it does not know this pending payment; see lib/pocket.ts. */
+  missing_since: number | null;
 }
 
 export const PENDING_STATUSES: readonly PaymentStatus[] = ["Created", "Inflight"];
@@ -52,6 +54,18 @@ export function markSuccess(db: DatabaseSync, id: string, at: number, nodeSettle
       )
       .run(at, nodeSettleMs ?? null, at, id).changes === 1
   );
+}
+
+const MIN_FEE_CAP = 1_000_000n; // 0.01 CKB
+const MAX_FEE_CAP = 100_000_000n; // 1 CKB
+
+/**
+ * max_fee_amount for a payment of `amount`: 1% clamped to [0.01 CKB, 1 CKB]. Payments over a direct channel
+ * from the hub cost nothing; this only bounds what a routed payment may spend on fees.
+ */
+export function maxFeeFor(amount: bigint): bigint {
+  const pct = amount / 100n;
+  return pct < MIN_FEE_CAP ? MIN_FEE_CAP : pct > MAX_FEE_CAP ? MAX_FEE_CAP : pct;
 }
 
 /** How long the node says a payment took, in ms, or null if its timestamps are unusable. */

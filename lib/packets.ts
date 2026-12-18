@@ -4,22 +4,34 @@ import type { DatabaseSync } from "node:sqlite";
 import { immediate, type Deps } from "./deps";
 import { FiberRpcError, type Payment, type PaymentStatus } from "./fiber/client";
 import { PACKET_ID_RE, TOKEN_RE, randomBase62, randomToken, sameHex, sha256Hex } from "./ids";
-import { formatCkb, parseCkbInput } from "./money";
+import { formatCkb, formatCkb2, parseCkbInput } from "./money";
 import {
   getPayment,
   isPending,
   markFailed,
   markInflight,
   markSuccess,
+  maxFeeFor,
   nodeSettleMs,
   type PaymentRow,
 } from "./payments";
 import { split, type SplitMode } from "./split";
+import { publicBaseUrl } from "./urls";
 import type { NewPacket, Theme } from "./validate";
 
 export const FUNDING_EXPIRY_SECONDS = 15 * 60;
+/** Default packet lifetime once funded (PACKET_TTL_MINUTES overrides it). */
 export const PACKET_LIFETIME_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_DEMO_MAX_SHANNONS = 888n * 100_000_000n;
+/** An awaiting packet this long past its invoice expiry is cancelled and expired, and no longer polled. */
+export const FUNDING_STALE_GRACE_MS = 2 * 60 * 1000;
+const DEFAULT_DEMO_MAX_SHANNONS = 200n * 100_000_000n;
+
+/** PACKET_TTL_MINUTES (default 1440): how long a funded packet stays open before unopened shares are refunded. */
+export function packetLifetimeMs(): number {
+  const raw = process.env.PACKET_TTL_MINUTES;
+  const minutes = raw && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  return Number.isSafeInteger(minutes) && minutes > 0 ? minutes * 60 * 1000 : PACKET_LIFETIME_MS;
+}
 
 export type PacketStatus = "awaiting_funding" | "live" | "exhausted" | "expired";
 
@@ -41,9 +53,11 @@ export interface PacketRow {
   seed_secret: string;
   seed_commit: string;
   created_at: number;
+  /** The creator's pocket; unopened shares are refunded here. NULL only for packets made before migration 003. */
+  owner_pocket_id: string | null;
 }
 
-/** DEMO_MAX_CKB (default 888): the largest packet the demo wallet will fund. */
+/** DEMO_MAX_CKB (default 200): the largest packet the demo wallet will fund. */
 export function demoMaxShannons(): bigint {
   const raw = process.env.DEMO_MAX_CKB;
   return (raw ? parseCkbInput(raw) : null) ?? DEFAULT_DEMO_MAX_SHANNONS;
@@ -71,8 +85,17 @@ function splitSeed(row: PacketRow): Uint8Array {
 // Create and fund
 // ---------------------------------------------------------------------------------------------------
 
-/** Creates the hub invoice for the total and stores the packet as awaiting_funding. */
-export async function createPacket(deps: Deps, input: NewPacket): Promise<{ id: string; ownerToken: string }> {
+/**
+ * Creates the hub invoice for the total and stores the packet as awaiting_funding. The creator's pocket
+ * (from the packet_pocket cookie token) is created if needed and recorded as owner_pocket_id, so unopened
+ * shares can be refunded there.
+ */
+export async function createPacket(
+  deps: Deps,
+  input: NewPacket,
+  ownerPocketToken?: string,
+): Promise<{ id: string; ownerToken: string }> {
+  if (ownerPocketToken !== undefined && !TOKEN_RE.test(ownerPocketToken)) throw new Error("createPacket: bad pocket token");
   const id = randomBase62(12);
   const ownerToken = randomToken();
   const seed = randomBytes(32);
@@ -84,11 +107,19 @@ export async function createPacket(deps: Deps, input: NewPacket): Promise<{ id: 
   });
 
   const now = deps.now();
-  deps.db
+  const ownerPocketId = ownerPocketToken ? sha256Hex(ownerPocketToken) : null;
+  immediate(deps.db, () => {
+    if (ownerPocketId) {
+      deps.db
+        .prepare("INSERT INTO pockets (id, name, balance_shannons, created_at) VALUES (?, ?, '0', ?) ON CONFLICT (id) DO NOTHING")
+        .run(ownerPocketId, input.senderName, now);
+    }
+    deps.db
     .prepare(
       `INSERT INTO packets (id, owner_token_hash, theme, sender_name, message, total_shannons, count, split_mode,
-         status, funding_invoice, funding_payment_hash, funding_expires_at, seed_secret, seed_commit, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_funding', ?, ?, ?, ?, ?, ?)`,
+         status, funding_invoice, funding_payment_hash, funding_expires_at, seed_secret, seed_commit, created_at,
+         owner_pocket_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_funding', ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -105,7 +136,9 @@ export async function createPacket(deps: Deps, input: NewPacket): Promise<{ id: 
       seed.toString("hex"),
       sha256Hex(seed),
       now,
+      ownerPocketId,
     );
+  });
   return { id, ownerToken };
 }
 
@@ -121,7 +154,7 @@ export function markFunded(deps: Deps, id: string, demoSettleMs?: number | null)
     const at = deps.now();
     const moved = db
       .prepare("UPDATE packets SET status = 'live', funded_at = ?, expires_at = ? WHERE id = ? AND status = 'awaiting_funding'")
-      .run(at, at + PACKET_LIFETIME_MS, id).changes;
+      .run(at, at + packetLifetimeMs(), id).changes;
     if (moved !== 1) return false;
 
     const shares = split(BigInt(row.total_shannons), row.count, row.split_mode, splitSeed(row));
@@ -148,11 +181,48 @@ function markFundingExpired(db: DatabaseSync, id: string): boolean {
   return db.prepare("UPDATE packets SET status = 'expired' WHERE id = ? AND status = 'awaiting_funding'").run(id).changes === 1;
 }
 
-/** live packets past expires_at -> expired. Returns how many moved. */
+/**
+ * live -> expired and refund, for a packet past expires_at. Must run inside a transaction (the caller's).
+ * The status move is conditional, so the refund happens exactly once: the sum of the shares nobody claimed
+ * is credited to the owner's pocket with one "refund" ledger row, and those shares are marked refunded.
+ * Returns the refunded amount (0n if nothing moved or nothing was left).
+ */
+function expireAndRefundInTx(db: DatabaseSync, id: string, at: number): bigint {
+  if (!db.isTransaction) throw new Error("expireAndRefundInTx must run inside a transaction");
+  const moved = db
+    .prepare("UPDATE packets SET status = 'expired' WHERE id = ? AND status = 'live' AND expires_at <= ?")
+    .run(id, at).changes;
+  if (moved !== 1) return 0n;
+
+  const row = db.prepare("SELECT owner_pocket_id FROM packets WHERE id = ?").get(id) as { owner_pocket_id: string | null };
+  if (!row.owner_pocket_id) return 0n; // made before refunds existed: nowhere to send it
+  const unclaimed = db
+    .prepare("SELECT amount_shannons FROM packet_shares WHERE packet_id = ? AND claimed = 0 AND refunded = 0")
+    .all(id) as { amount_shannons: string }[];
+  const total = unclaimed.reduce((sum, s) => sum + BigInt(s.amount_shannons), 0n);
+  if (total === 0n) return 0n;
+  db.prepare("UPDATE packet_shares SET refunded = 1 WHERE packet_id = ? AND claimed = 0 AND refunded = 0").run(id);
+  creditPocket(db, row.owner_pocket_id, total, "refund", id, at);
+  return total;
+}
+
+/** Expires one live packet past its time and refunds its unopened shares, in ONE transaction. */
+export function expirePacket(deps: Deps, id: string): bigint {
+  return immediate(deps.db, () => expireAndRefundInTx(deps.db, id, deps.now()));
+}
+
+/** live packets past expires_at -> expired, each with its refund. Returns how many moved. */
 export function expireLivePackets(deps: Deps): number {
-  return Number(
-    deps.db.prepare("UPDATE packets SET status = 'expired' WHERE status = 'live' AND expires_at <= ?").run(deps.now()).changes,
-  );
+  const due = deps.db
+    .prepare("SELECT id FROM packets WHERE status = 'live' AND expires_at <= ?")
+    .all(deps.now()) as { id: string }[];
+  let moved = 0;
+  for (const { id } of due) {
+    const before = getPacketRow(deps.db, id)?.status;
+    expirePacket(deps, id);
+    if (before === "live" && getPacketRow(deps.db, id)?.status === "expired") moved++;
+  }
+  return moved;
 }
 
 /**
@@ -168,8 +238,10 @@ export async function reconcilePacket(deps: Deps, id: string): Promise<PacketRow
     let status: string | undefined;
     try {
       status = (await deps.hub.getInvoice(row.funding_payment_hash)).status;
-    } catch {
-      return getPacketRow(deps.db, id); // node unreachable or does not know the invoice: try again later
+    } catch (err) {
+      // The hub answered but does not know the invoice, and its time is up: it can never be paid now.
+      if (isRpcError(err) && deps.now() >= row.funding_expires_at) await expireStaleFunding(deps, row);
+      return getPacketRow(deps.db, id); // otherwise unreachable: try again later
     }
     switch (status) {
       case "Paid":
@@ -179,13 +251,39 @@ export async function reconcilePacket(deps: Deps, id: string): Promise<PacketRow
       case "Cancelled":
         markFundingExpired(deps.db, id);
         break;
-      default: // Open, Received: keep waiting
+      default: // Open, Received: keep waiting, unless it is well past its expiry
+        if (deps.now() >= row.funding_expires_at + FUNDING_STALE_GRACE_MS) await expireStaleFunding(deps, row);
         break;
     }
   } else if (row.status === "live" && row.expires_at !== null && deps.now() >= row.expires_at) {
-    deps.db.prepare("UPDATE packets SET status = 'expired' WHERE id = ? AND status = 'live'").run(id);
+    expirePacket(deps, id);
   }
   return getPacketRow(deps.db, id);
+}
+
+function isRpcError(err: unknown): boolean {
+  return err instanceof FiberRpcError && err.kind === "rpc";
+}
+
+/**
+ * An awaiting packet whose invoice is past its time: cancel the invoice (an rpc-kind refusal, e.g. "already
+ * expired", is fine), then look once more so a payment that landed at the last moment still goes live.
+ * Network trouble at either step leaves the packet for the next tick.
+ */
+async function expireStaleFunding(deps: Deps, row: PacketRow): Promise<void> {
+  try {
+    await deps.hub.cancelInvoice(row.funding_payment_hash);
+  } catch (err) {
+    if (!isRpcError(err)) return;
+  }
+  let status: string | undefined;
+  try {
+    status = (await deps.hub.getInvoice(row.funding_payment_hash)).status;
+  } catch (err) {
+    if (!isRpcError(err)) return;
+  }
+  if (status === "Paid") markFunded(deps, row.id, await demoPaymentSettleMs(deps, row.id));
+  else markFundingExpired(deps.db, row.id);
 }
 
 /** If the demo wallet paid this packet, the sender node's own settle time for that payment. */
@@ -232,7 +330,10 @@ export async function payDemo(deps: Deps, id: string, ownerToken: string | undef
   if (!inserted) return { ok: false, code: "already_paid" };
 
   try {
-    const payment = await deps.sender.sendPayment({ invoice: row.funding_invoice });
+    const payment = await deps.sender.sendPayment({
+      invoice: row.funding_invoice,
+      maxFeeAmount: maxFeeFor(BigInt(row.total_shannons)),
+    });
     applyFundStatus(deps, paymentId, payment);
   } catch (err) {
     // The node answered with an error: nothing is in flight. Anything else (timeout, HTTP): keep polling.
@@ -314,7 +415,7 @@ export async function claimPacket(deps: Deps, id: string, pocketToken: string, n
 
     const at = deps.now();
     if (row.expires_at === null || at >= row.expires_at) {
-      db.prepare("UPDATE packets SET status = 'expired' WHERE id = ? AND status = 'live'").run(id);
+      expireAndRefundInTx(db, id, at);
       return { ok: false, code: "expired" };
     }
 
@@ -352,7 +453,7 @@ export function creditPocket(
   db: DatabaseSync,
   pocketId: string,
   amount: bigint,
-  kind: "claim" | "cashout" | "cashout_reversal",
+  kind: "claim" | "cashout" | "cashout_reversal" | "refund",
   ref: string,
   at: number,
 ): bigint {
@@ -403,6 +504,8 @@ export interface PacketView {
   /** This viewer's own claim, if their pocket opened this packet. */
   you: { claimed: false } | { claimed: true; amountCkb: string; name: string };
   isOwner: boolean;
+  /** Absolute share link from PUBLIC_BASE_URL; null when unset (the browser then uses its own origin, dev only). */
+  shareUrl: string | null;
   /** Only for the owner. */
   owner: null | {
     invoice: string;
@@ -413,6 +516,8 @@ export interface PacketView {
       allowed: boolean;
       payment: null | { status: PaymentStatus; error: string | null; settleMs: number | null };
     };
+    /** Unopened shares returned to the owner's pocket when the packet expired. */
+    refund: null | { shares: number; amountCkb: string };
   };
 }
 
@@ -457,6 +562,7 @@ export function packetView(
         allowed: BigInt(row.total_shannons) <= max,
         payment: demo ? { status: demo.status, error: demo.error, settleMs: demo.settle_ms } : null,
       },
+      refund: refundSummary(db, row.id),
     };
   }
 
@@ -482,6 +588,15 @@ export function packetView(
     })),
     you: mine ? { claimed: true, amountCkb: formatCkb(mine.amount_shannons), name: mine.name } : { claimed: false },
     isOwner: owner,
+    shareUrl: publicBaseUrl() ? `${publicBaseUrl()}/p/${row.id}` : null,
     owner: ownerView,
   };
+}
+
+function refundSummary(db: DatabaseSync, packetId: string): { shares: number; amountCkb: string } | null {
+  const rows = db
+    .prepare("SELECT amount_shannons FROM packet_shares WHERE packet_id = ? AND refunded = 1")
+    .all(packetId) as { amount_shannons: string }[];
+  if (rows.length === 0) return null;
+  return { shares: rows.length, amountCkb: formatCkb2(rows.reduce((sum, r) => sum + BigInt(r.amount_shannons), 0n)) };
 }

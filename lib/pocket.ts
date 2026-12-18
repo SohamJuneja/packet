@@ -12,6 +12,7 @@ import {
   markFailed,
   markInflight,
   markSuccess,
+  maxFeeFor,
   nodeSettleMs,
   shortHash,
   type PaymentRow,
@@ -19,6 +20,8 @@ import {
 
 export const POCKET_COOKIE = "packet_pocket";
 export const DEMO_INVOICE_EXPIRY_SECONDS = 10 * 60;
+/** A pending cash-out the hub keeps saying it does not know, while itself reachable, for this long is failed. */
+export const CASHOUT_LOST_AFTER_MS = 3 * 60 * 1000;
 
 interface PocketRow {
   id: string;
@@ -64,7 +67,13 @@ export interface PocketView {
   name: string | null;
   balanceCkb: string;
   balanceShannons: string;
-  history: { kind: "claim" | "cashout" | "cashout_reversal"; amountCkb: string; signed: string; label: string; at: number }[];
+  history: {
+    kind: "claim" | "cashout" | "cashout_reversal" | "refund";
+    amountCkb: string;
+    signed: string;
+    label: string;
+    at: number;
+  }[];
   cashouts: CashoutView[];
   pending: CashoutView | null;
 }
@@ -79,7 +88,7 @@ export function pocketView(deps: Deps, token: string | undefined): PocketView {
   const ledger = deps.db
     .prepare(
       `SELECT l.kind, l.amount_shannons, l.ref, l.created_at, p.sender_name
-       FROM ledger l LEFT JOIN packets p ON l.kind = 'claim' AND p.id = l.ref
+       FROM ledger l LEFT JOIN packets p ON l.kind IN ('claim', 'refund') AND p.id = l.ref
        WHERE l.pocket_id = ? ORDER BY l.id DESC LIMIT 50`,
     )
     .all(pocketId) as { kind: PocketView["history"][number]["kind"]; amount_shannons: string; created_at: number; sender_name: string | null }[];
@@ -105,9 +114,11 @@ export function pocketView(deps: Deps, token: string | undefined): PocketView {
         label:
           l.kind === "claim"
             ? `From ${l.sender_name ?? "a"}'s packet`
-            : l.kind === "cashout"
-              ? "Cash-out"
-              : "Cash-out failed, returned",
+            : l.kind === "refund"
+              ? "Unopened shares returned from your packet"
+              : l.kind === "cashout"
+                ? "Cash-out"
+                : "Cash-out failed, returned",
         at: l.created_at,
       };
     }),
@@ -204,7 +215,7 @@ export async function requestCashout(deps: Deps, token: string | undefined, req:
   if (pendingCashout(db, pocketId)) return fail("cashout_pending");
 
   try {
-    await deps.hub.sendPayment({ invoice, dryRun: true });
+    await deps.hub.sendPayment({ invoice, dryRun: true, maxFeeAmount: maxFeeFor(amount) });
   } catch (err) {
     return fail(err instanceof FiberRpcError && err.kind === "rpc" ? "no_route" : "node_unavailable");
   }
@@ -226,7 +237,7 @@ export async function requestCashout(deps: Deps, token: string | undefined, req:
   if (refused) return fail(refused);
 
   try {
-    const payment = await deps.hub.sendPayment({ invoice });
+    const payment = await deps.hub.sendPayment({ invoice, maxFeeAmount: maxFeeFor(amount) });
     applyCashoutStatus(deps, paymentId, payment);
   } catch (err) {
     if (err instanceof FiberRpcError && err.kind === "rpc") {
@@ -292,14 +303,48 @@ export async function reconcilePocket(deps: Deps, token: string | undefined): Pr
   if (pending) await reconcileCashout(deps, pending);
 }
 
-/** Worker: follow one pending cash-out on the hub. Errors (including "not found yet") leave it pending. */
-export async function reconcileCashout(deps: Deps, row: PaymentRow): Promise<void> {
+export interface ReconcileOptions {
+  /** Worker only: does hub node_info answer in this tick? Memoized per tick by the caller. */
+  hubAlive?: () => Promise<boolean>;
+}
+
+/**
+ * Follow one pending cash-out on the hub.
+ *
+ * Lost cash-outs (worker only, i.e. with opts.hubAlive): when get_payment fails with an rpc-kind error (the hub
+ * answered: it does not know this payment) AND node_info succeeds in the same tick, the first such time is kept
+ * in missing_since. Once every check for CASHOUT_LOST_AFTER_MS has confirmed that, the cash-out is failed and
+ * re-credited once through the normal reversal path. Any check that does not confirm it (network, timeout,
+ * HTTP, the hub itself down, or the payment showing up) clears missing_since, so the 3 minutes start again.
+ * Reads from the API (no opts) never touch missing_since.
+ */
+export async function reconcileCashout(deps: Deps, row: PaymentRow, opts: ReconcileOptions = {}): Promise<void> {
   if (row.purpose !== "cashout" || !isPending(row.status)) return;
   let payment: Payment;
   try {
     payment = await deps.hub.getPayment(row.payment_hash);
-  } catch {
+  } catch (err) {
+    if (!opts.hubAlive) return;
+    const confirmedMissing = err instanceof FiberRpcError && err.kind === "rpc" && (await opts.hubAlive());
+    if (confirmedMissing) noteMissing(deps, row.id);
+    else clearMissing(deps.db, row.id);
     return;
   }
+  clearMissing(deps.db, row.id);
   applyCashoutStatus(deps, row.id, payment);
+}
+
+function noteMissing(deps: Deps, paymentId: string): void {
+  const at = deps.now();
+  deps.db
+    .prepare("UPDATE payments SET missing_since = COALESCE(missing_since, ?) WHERE id = ? AND status IN ('Created', 'Inflight')")
+    .run(at, paymentId);
+  const row = getPayment(deps.db, paymentId);
+  if (row && isPending(row.status) && row.missing_since !== null && at - row.missing_since >= CASHOUT_LOST_AFTER_MS) {
+    failAndReverse(deps, paymentId, "lost: the hub did not know this payment for 3 minutes");
+  }
+}
+
+function clearMissing(db: DatabaseSync, paymentId: string): void {
+  db.prepare("UPDATE payments SET missing_since = NULL WHERE id = ? AND missing_since IS NOT NULL").run(paymentId);
 }

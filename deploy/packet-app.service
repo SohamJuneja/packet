@@ -1,0 +1,35 @@
+# Packet web app. Install as /etc/systemd/system/packet-app.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now packet-app
+[Unit]
+Description=Packet (red envelopes over Fiber) web app
+After=network-online.target packet-hub.service packet-sender.service packet-receiver.service
+Wants=network-online.target packet-hub.service packet-sender.service packet-receiver.service
+
+[Service]
+Type=simple
+User=packet
+Group=packet
+WorkingDirectory=/opt/packet/app
+EnvironmentFile=/etc/packet/app.env
+Environment=NODE_ENV=production
+# Bound to loopback only: Caddy is the public entry point.
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+# Let in-flight requests and the worker tick finish.
+TimeoutStopSec=15
+
+# Hardening: the app writes only its database and Next's runtime cache.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/packet -/opt/packet/app/.next
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

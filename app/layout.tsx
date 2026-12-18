@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { CornerModeBadge } from "./_ui/ModeBadge";
 import "./globals.css";
 
+const base = process.env.PUBLIC_BASE_URL?.trim();
+
 export const metadata: Metadata = {
+  metadataBase: base && /^https?:\/\//.test(base) ? new URL(base) : undefined,
   title: { default: "Packet", template: "%s · Packet" },
   description: "Drop lucky money into any group chat. Everyone gets paid in a second, no wallet needed.",
 };

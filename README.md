@@ -17,13 +17,17 @@ pnpm dev                     # http://localhost:3000
 pnpm test                    # unit tests
 ```
 
-### End-to-end check (mock)
+### End-to-end check
 
 ```bash
 pnpm build && pnpm start     # terminal 1, FIBER_MODE=mock (the default)
 pnpm e2e:mock                # terminal 2: prints a table and PASS/FAIL; BASE_URL overrides the target
 node scripts/screenshots.ts  # optional: 390 px screenshots into docs/screenshots (uses your installed Chrome)
 ```
+
+Against a live server, `pnpm e2e:live` runs the same steps with small real amounts (8.8 CKB, 4 shares, 6 openers,
+a 1 CKB cash-out). `pnpm probe:live` checks the real nodes against every assumption the code makes about them
+(spends at most 0.51 CKB). Both are meant to run on the server; see [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
 ### Mock mode (default)
 
@@ -56,7 +60,10 @@ The status page then shows a green **LIVE** badge. A node whose tunnel is down s
 | `FNN_SENDER_RPC`   | `http://127.0.0.1:8237` | sender node RPC (live mode)          |
 | `FNN_RECEIVER_RPC` | `http://127.0.0.1:8247` | receiver node RPC (live mode)        |
 | `DATA_DIR`         | `./data`                | folder for `packet.db` (SQLite, WAL) |
-| `DEMO_MAX_CKB`     | `888`                   | largest packet the demo wallet funds |
+| `DEMO_MAX_CKB`     | `200`                   | largest packet the demo wallet funds |
+| `PUBLIC_BASE_URL`  | (unset)                 | public origin for share links; dev falls back to the browser origin |
+| `PACKET_TTL_MINUTES` | `1440`                | how long a funded packet stays open; unopened shares then return to the creator's pocket |
+| `TRUST_PROXY`      | (unset)                 | `1` behind Caddy: rate limits use the last `X-Forwarded-For` entry |
 
 Only `.env.example` is committed; `.env.local` and `data/` are git-ignored.
 
@@ -74,7 +81,9 @@ Only `.env.example` is committed; `.env.local` and `data/` are git-ignored.
 - `lib/worker.ts` (started from `instrumentation.ts`): every second, follows invoices and payments on the nodes.
 - `app/api/*`: packets, claim, pay-demo, pocket, cash-out, activity. Errors are stable codes: `{ "error": "<code>" }`.
 - `app/_ui`, `app/p`, `app/new`, `app/pocket`: the screens; envelopes are hand-drawn SVG in `app/_ui/Envelope.tsx`.
-- `scripts/e2e-mock.ts`, `scripts/screenshots.ts`: checks run against a started server.
+- `lib/rate-limit.ts`: in-memory per-IP limits (create, pay-demo, claim, cash-out), 429 `{"error":"rate_limited"}`.
+- `scripts/e2e.ts` (mock or live), `scripts/live-probe.ts`, `scripts/screenshots.ts`: checks run against a started server or the real nodes.
+- `deploy/`: Caddyfile, systemd unit, env template, deploy and backup scripts, and `DEPLOY.md` for a first install.
 
 Everything under `lib/fiber` and `lib/db.ts` imports `server-only`, so the build fails if a client component ever imports it: RPC URLs and client code cannot reach the browser.
 

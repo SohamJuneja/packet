@@ -1,0 +1,23 @@
+# Packet behind Caddy, with automatic HTTPS (Let's Encrypt).
+# Install as /etc/caddy/Caddyfile. PACKET_DOMAIN comes from Caddy's environment, set by a systemd drop-in
+# (see DEPLOY.md), e.g. packet-demo.eastus.cloudapp.azure.com.
+
+{$PACKET_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+		-X-Powered-By
+	}
+
+	# /api/status is the operator JSON (full channel ids, peer pubkeys, raw errors). The public /status page is
+	# rendered on the server and does not call it, so it is not exposed. deploy.sh reads it on 127.0.0.1:3000.
+	respond /api/status* 404
+
+	reverse_proxy 127.0.0.1:3000
+}

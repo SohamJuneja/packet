@@ -1,4 +1,4 @@
-# Packet: overnight progress (T3 to T5)
+# Packet: progress (T3 to T6)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,181 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T6: live readiness
+
+T6 fixes the open money problems, makes live mode safe, and adds a deploy kit. Everything below was verified in
+mock mode on this machine. `probe:live` and `e2e:live` have **not** been run against the real nodes, because this
+machine cannot reach them. Run them on the server (steps 8 and 9 of [deploy/DEPLOY.md](deploy/DEPLOY.md)).
+
+| Check | Result |
+| --- | --- |
+| Unit tests (`pnpm test`) | **183 passed** in 16 files: the 149 from before, unchanged, plus 34 new |
+| Typecheck, build | clean |
+| `pnpm e2e:mock` against `next start` (mock, `TRUST_PROXY=1`) | **PASS 21/21**, run twice back to back (same steps and labels as before) |
+| Rate limit against the running server | creates 1 to 10 from one IP returned 201; the 11th returned `429 {"error":"rate_limited"}` with `Retry-After: 600` |
+| Refund against the running server (`PACKET_TTL_MINUTES=1`) | 3 CKB in 3 equal shares, 1 opened. After 62 s: `expired`, `owner.refund = {shares: 2, amountCkb: "2.00"}`, owner pocket 2 CKB with one `refund` row. Reading again does not add a second |
+| Refund in Chrome | fund page shows "Its time ran out. 3 unopened shares, 18.67 CKB, returned to your pocket." (21.4 CKB, 1 of 4 opened for 2.73). See `docs/screenshots/09-fund-expired-refund.png` and `10-pocket-refund.png` |
+| `PUBLIC_BASE_URL` | `shareUrl` is `https://packet.example.test/p/<id>` |
+| `pnpm probe:live` with no nodes | `FAIL hub node_info (network error)`, exit 1. Against a fake fnn (test) all 13 lines pass |
+| `deploy/backup.sh` (with a stub `sqlite3`) | 51 files became 48; the 3 oldest were removed |
+
+### What was built
+
+- **A1 Refunds.**
+  - [migrations/003_refunds.sql](migrations/003_refunds.sql) adds:
+    - `packets.owner_pocket_id`;
+    - `packet_shares.refunded`;
+    - `payments.missing_since`;
+    - ledger kind `refund`, with the unique index `ledger_one_refund` (one refund per packet).
+  - `POST /api/packets` reuses the `packet_pocket` cookie, or creates a pocket, and stores it as the owner.
+  - `expireAndRefundInTx` (in [lib/packets.ts](lib/packets.ts)) moves the packet `live → expired` with a conditional UPDATE. In the same transaction it credits the unclaimed, unrefunded shares to the owner pocket and marks them refunded.
+  - `/pocket` history shows "Unopened shares returned from your packet", and the fund page shows the refund.
+- **A2 Lost cash-outs.**
+  - [lib/pocket.ts](lib/pocket.ts) `reconcileCashout` with `hubAlive`, plus `noteMissing` / `clearMissing`.
+  - The worker passes a memoized hub `node_info` check, run at most once per tick.
+- **A3 Fee cap.**
+  - `maxFeeFor` in [lib/payments.ts](lib/payments.ts).
+  - It is sent as `max_fee_amount` on the cash-out dry run, the cash-out, and demo funding.
+- **A4 Stale funding.** `expireStaleFunding` in [lib/packets.ts](lib/packets.ts).
+- **A5 Rate limits.** [lib/rate-limit.ts](lib/rate-limit.ts), applied at the start of the create, pay-demo, claim and cash-out routes.
+- **A6 Demo cap and share links.**
+  - `DEMO_MAX_CKB` now defaults to 200.
+  - [lib/urls.ts](lib/urls.ts) `publicBaseUrl()` feeds `PacketView.shareUrl` and the Next `metadataBase`.
+  - The fund page falls back to `window.location.origin` only when it is unset.
+- **B7 Live probe.** [scripts/live-probe.ts](scripts/live-probe.ts) (`pnpm probe:live`) and its test against a fake fnn, [scripts/live-probe.test.ts](scripts/live-probe.test.ts).
+- **B8 e2e.** [scripts/e2e.ts](scripts/e2e.ts) replaces `e2e-mock.ts`.
+  - `pnpm e2e:mock` runs the same steps as before.
+  - `pnpm e2e:live` uses 8.8 CKB, 4 shares, 6 openers, waits up to 30 s for funding, and cashes out 1 CKB.
+- **C9–C14 Deploy kit** in [deploy/](deploy/):
+  - `Caddyfile`
+  - `packet-app.service`
+  - `app.env.example`
+  - `deploy.sh`
+  - `backup.sh` and `packet-backup.cron`
+  - `DEPLOY.md`
+
+### New tests (34)
+
+- [lib/refund.test.ts](lib/refund.test.ts) (9):
+  - an owner pocket is created, or reused untouched;
+  - the refund happens exactly once under 5 racing paths (2 worker ticks, reconcile, a late claim, a direct expire), then again later;
+  - the claim path refunds;
+  - an exhausted packet refunds nothing;
+  - a packet from before migration 003 gets no refund;
+  - `PACKET_TTL_MINUTES` works, including the view and the history label;
+  - a bad TTL is ignored;
+  - `formatCkb2`.
+- [lib/lost-cashout.test.ts](lib/lost-cashout.test.ts) (5):
+  - the 3-minute rule: still pending at 2:59, failed and re-credited once at 3:00, nothing more later;
+  - a hub outage inside the window resets the clock;
+  - `network` errors never count;
+  - a payment that appears late settles as Success with no reversal;
+  - API reads never advance the clock.
+- [lib/t6-safety.test.ts](lib/t6-safety.test.ts) (14):
+  - the fee clamp, and the exact params sent on all three payments;
+  - stale funding:
+    - cancel and expire 2 minutes past expiry, then no more polling;
+    - a cancel refused with an rpc error;
+    - a cancel that hits a network error retries;
+    - a payment that lands at the last moment goes live;
+    - an rpc-kind `get_invoice` error past expiry;
+    - `get_invoice` network errors never expire;
+  - the default demo cap of 200;
+  - `PUBLIC_BASE_URL`;
+  - rate-limit numbers, the sliding window, `TRUST_PROXY`, and the 429 body.
+- [lib/migrations.test.ts](lib/migrations.test.ts) (1): migration 003 on a populated v2 database keeps every ledger row and id, and enforces one refund per packet.
+- [scripts/live-probe.test.ts](scripts/live-probe.test.ts) (5):
+  - all lines PASS against a well-behaved fake;
+  - `expiry_time` as `{secs}` is accepted;
+  - a dry run that leaves a session FAILs and prints raw JSON;
+  - seconds-based timestamps FAIL;
+  - an unreachable node stops the probe early.
+
+### Decisions (T6)
+
+1. **Owner pocket.**
+   - The creator's `packet_pocket` cookie is the owner pocket.
+   - If the cookie is new, the pocket is created with the sender's name. An existing pocket keeps its name and balance.
+   - Packets created before migration 003 have no owner. They expire without a refund, and the money stays with the hub as before.
+2. **Refund exactly once.**
+   - The refund runs inside the transaction that wins the conditional `UPDATE … SET status='expired' WHERE status='live' AND expires_at <= now`. Every path uses the same function: worker, reconcile, and a claim that finds the packet past its deadline.
+   - The amount is the sum of shares with `claimed = 0 AND refunded = 0`. Those shares are then marked `refunded = 1`.
+   - `ledger_one_refund` (unique on `ref` for kind `refund`) is the database backstop.
+3. **A refund is a pocket credit, not a Fiber payment.** The creator cashes out like anyone else. The same applies to packets funded from an outside wallet.
+4. **`PACKET_TTL_MINUTES`.**
+   - It must be a positive integer. Anything else falls back to 1440.
+   - It is applied when the packet is funded (stored as `expires_at`), so changing it later does not move live packets.
+5. **Lost cash-out rule.**
+   - `payments.missing_since` is set on the first worker tick where `get_payment` fails with kind `rpc` **and** hub `node_info` succeeds.
+   - Anything else clears it: a `network`/`timeout`/`http`/`protocol` error, `node_info` failing, or the payment being found. So the 3 minutes must be unbroken.
+   - Only the worker advances it. `GET /api/pocket` also reconciles but never counts.
+   - At 3 minutes, the existing `failAndReverse` path re-credits. It is a conditional `pending → Failed` plus `ledger_one_reversal`, so the credit happens once.
+6. **Error kind only.** Every rule above branches on `FiberRpcError.kind` and the invoice or payment `status`, never on message text.
+7. **Fee cap.**
+   - `max_fee_amount = clamp(amount / 100, 0.01 CKB, 1 CKB)`, using integer division on shannons.
+   - The pocket is still debited exactly the invoice amount. Fees stay the hub's cost, now capped at 1%.
+8. **Stale funding.**
+   - It applies to an `Open`/`Received` invoice 2 minutes past `funding_expires_at`, or one where `get_invoice` returns an rpc-kind error once it is past `funding_expires_at`.
+   - We call `cancel_invoice`. An rpc-kind refusal is ignored (already expired or paid). `network`, `timeout` and `http` errors leave the packet for the next tick.
+   - Then we call `get_invoice` once more. If it is `Paid`, the packet goes live, so a payment that lands at the last moment is never lost. Otherwise the packet is marked `expired`, and the worker stops selecting it.
+9. **Rate limits.**
+   - A sliding window per (route, IP), held in process memory on `globalThis` so dev hot reload keeps it.
+   - It resets on restart and covers one process only.
+   - It runs before body parsing or any database work. The answer includes `Retry-After` in seconds.
+10. **Client IP.**
+    - With `TRUST_PROXY=1` it is the **last** `X-Forwarded-For` entry. That is the one our own proxy wrote; earlier entries are whatever the client sent.
+    - Without `TRUST_PROXY`, all requests share one `direct` bucket. So against a local server, start it with `TRUST_PROXY=1`. The e2e script sends a random per-run `X-Forwarded-For`.
+    - Without `TRUST_PROXY`, pay-demo's 5 per 10 minutes allows about two e2e runs per 10 minutes.
+11. **`DEMO_MAX_CKB`** defaults to 200, and the environment still overrides it. The existing test that sets 888 explicitly still passes.
+12. **`PUBLIC_BASE_URL`**
+    - It must be `http(s)`. A trailing slash is dropped. An invalid value counts as unset, which means the dev fallback to the browser origin.
+    - It is used for `shareUrl` and for Next's `metadataBase`.
+13. **Migration 003 rebuilds `ledger`.** SQLite cannot alter a CHECK constraint, so the table is rebuilt to allow `refund`. Rows and ids are copied and the indexes recreated. This is tested on a populated v2 database.
+14. **Test harness.**
+    - `test/harness.newPacket` is unchanged (no owner pocket), so the existing tests keep their exact pocket counts.
+    - New tests use `newOwnedPacket`.
+    - No existing test was edited.
+15. **The live probe is self-contained.**
+    - `lib/fiber` imports `server-only`, so the probe has its own raw JSON-RPC client. That also lets it print exactly what the node returned.
+    - It pays 0.5 CKB from the sender to the hub. Both are our nodes, so only the fee is really spent. With `max_fee_amount` set to 0.01 CKB, the total is at most 0.51 CKB.
+    - The dry-run check uses a fresh receiver invoice, which is cancelled afterwards.
+16. **e2e live parameters.**
+    - The winner that cashes out 1 CKB is the luckiest share. A lucky 8.8 CKB / 4 split always has one share of at least 2.2 CKB.
+    - The check is that the balance drops by exactly 1 CKB.
+    - Mock mode keeps the first winner and a full cash-out, as before.
+17. **`/api/status` is not public.**
+    - Caddy returns 404 for it.
+    - The `/status` page is rendered on the server from the same snapshot and stays public.
+    - `deploy.sh` reads `/api/status` on 127.0.0.1:3000.
+18. **systemd unit.**
+    - It uses `Wants=` and `After=` on the three node units, not `Requires=`. If a node is down, the app still starts and shows that node as unreachable.
+    - It is hardened: `ProtectSystem=strict`, and it can write only `/var/lib/packet` and `.next`.
+19. **`deploy.sh`.**
+    - It sources `/etc/packet/app.env` before `pnpm build`, so `metadataBase` gets `PUBLIC_BASE_URL`.
+    - Its body is inside `main()`, because `git pull` may rewrite the script while it runs.
+    - Its sudo rule allows only `systemctl restart packet-app`.
+20. **pnpm version pinned.**
+    - Added `"packageManager": "pnpm@12.14.0"` so corepack on the server uses the same pnpm.
+    - pnpm 12 records this in `pnpm-lock.yaml`. `pnpm install --frozen-lockfile` was verified.
+21. **`.gitattributes`** keeps `*.sh` and `deploy/**` at LF line endings even when checked out on Windows.
+22. **Backups.**
+    - `sqlite3 .backup` gives a consistent copy while the app writes in WAL mode.
+    - File names use UTC timestamps. The newest 48 are kept, by modification time.
+    - The cron job runs as `packet`.
+23. **Mock restarts heal themselves now.**
+    - Awaiting packets stop being polled 2 minutes after their funding expiry.
+    - Pending cash-outs that the fresh mock hub never saw are failed and re-credited after 3 minutes, by the lost cash-out rule.
+
+### Still open after T6
+
+- **Live runs.** `pnpm probe:live` and `pnpm e2e:live` still need to run on the server. Until every probe line says PASS, treat the assumptions below as unverified.
+- **Lost cash-out trade-off.**
+  - The scenario: the hub really accepted a payment, answers "not found" for 3 unbroken minutes, then completes it anyway.
+  - In that case the pocket has been re-credited and the hub has paid too, so it loses that amount.
+  - This is the rule as specified. The probe confirms that unknown hashes are rpc errors, but cannot test this race.
+- **Rate limits** are per process and in memory. That is enough for one `next start` behind Caddy, but not for several instances.
+- **Liquidity.** Sender (about 4,800 CKB) and hub (about 4,886 CKB) cover roughly 24 demo packets at the 200 CKB cap before the channels need rebalancing. Nothing in the app watches this yet; `/status` shows the balances.
 
 ## Phase A: create and fund a packet
 
@@ -162,7 +337,7 @@ These are the calls I made alone, with the simplest choice that keeps the money 
 20. **System font stacks** only (no Google Fonts download), so the build works offline.
 21. **Screenshots** use `playwright-core` with the installed Chrome (`channel: "chrome"`; set `PW_CHANNEL=msedge` for Edge), so no browser download was needed. `playwright-core` is a devDependency.
 22. **Total input:** a decimal string, or a whole-number JSON number. Fractional JS numbers are rejected, so floats never become money.
-23. **Unclaimed shares** after 24 h stay with the hub; no refund was built (see open problems).
+23. **Unclaimed shares** after 24 h stay with the hub; no refund was built (see open problems). *Superseded in T6: they return to the creator's pocket (T6 decisions 1–4).*
 24. **Theme presets:** Hongbao 8.88/88/168/888, Shagun 11/51/101/501, Duit Raya 10/50/100/200, Lì xì 20/50/100/200.
 25. **`.gitignore`** also ignores `data-*/` (smoke and e2e databases) and `.claude/settings.local.json`.
 
@@ -172,13 +347,13 @@ These are the calls I made alone, with the simplest choice that keeps the money 
   - Channel balances never move and fees are 0.
   - Payments settle in 200 to 400 ms.
   - State is lost when the server restarts.
-- **Assumptions about the real node** (live mode was not exercised):
+- **Assumptions about the real node** (live mode was not exercised; `pnpm probe:live` checks each one on the server):
   - `get_invoice` reports `Paid` once funded, and `Expired` or `Cancelled` as terminal states.
   - `parse_invoice` on the hub works for invoices made by any node and reports `currency: "Fibt"` on testnet.
   - `send_payment` with `dry_run: true` creates no payment session, and fails with a JSON-RPC error when there is no route.
   - `get_payment` for a hash the node never saw returns a JSON-RPC error (kind `rpc`). This is used only to confirm a refusal (decision 13).
   - Payment `created_at` and `last_updated_at` are milliseconds since epoch. If the difference is negative or over a day, the code falls back to its own clock.
-  - `send_payment` gets only `invoice`, never `amount`. `max_fee_amount` is not set, so the node default applies and **routing fees come out of the hub's liquidity, not the pocket**.
+  - `send_payment` gets only `invoice`, never `amount`. **Routing fees come out of the hub's liquidity, not the pocket.** *Since T6, `max_fee_amount` caps them at 1% of the amount (0.01 to 1 CKB).*
 - **Liquidity in live mode:**
   - the hub needs outbound capacity to pay cash-outs;
   - the sender needs outbound capacity to the hub for the demo payment;
@@ -186,13 +361,13 @@ These are the calls I made alone, with the simplest choice that keeps the money 
 
 ## Open problems
 
-1. **Refunds of unclaimed money.** When a packet expires after 24 h, the unopened shares stay with the hub and there is no flow to return them to the sender.
-2. **Stuck pending cash-out.** If `send_payment` times out and the node never got the request, `get_payment` keeps saying "not found". The pocket keeps one pending cash-out and cannot cash out again. Fixing this needs a rule ("not found for N minutes from a reachable node = failed, re-credit") or a manual tool.
-3. **Mock restarts.** Restarting the server in mock mode wipes the mock nodes. Awaiting packets then stay `awaiting_funding` (the worker polls them every second forever), and pending payments stay pending. Live nodes persist, so this is mock-only, but the worker should stop polling packets long past `funding_expires_at`.
-4. **Fees.** Cash-out routing fees are absorbed by Packet, with no `max_fee_amount` cap. Decide who pays and cap it.
-5. **Abuse.** There is no rate limiting. Anyone with the link can open it from many cookie jars, which is inherent to a no-wallet link. Packet creation is unthrottled, and each packet creates a hub invoice.
+1. *Resolved in T6 (refunds to the owner pocket).* **Refunds of unclaimed money.** When a packet expires after 24 h, the unopened shares stay with the hub and there is no flow to return them to the sender.
+2. *Resolved in T6 (3-minute lost cash-out rule).* **Stuck pending cash-out.** If `send_payment` times out and the node never got the request, `get_payment` keeps saying "not found". The pocket keeps one pending cash-out and cannot cash out again. Fixing this needs a rule ("not found for N minutes from a reachable node = failed, re-credit") or a manual tool.
+3. *Resolved in T6 (stale funding and lost cash-out rules).* **Mock restarts.** Restarting the server in mock mode wipes the mock nodes. Awaiting packets then stay `awaiting_funding` (the worker polls them every second forever), and pending payments stay pending. Live nodes persist, so this is mock-only, but the worker should stop polling packets long past `funding_expires_at`.
+4. *Resolved in T6 (`max_fee_amount` cap).* **Fees.** Cash-out routing fees are absorbed by Packet, with no `max_fee_amount` cap. Decide who pays and cap it.
+5. *Partly resolved in T6 (per-IP rate limits on create, pay-demo, claim and cash-out).* **Abuse.** There is no rate limiting. Anyone with the link can open it from many cookie jars, which is inherent to a no-wallet link. Packet creation is unthrottled, and each packet creates a hub invoice.
 6. **Concurrency coverage.** Claims were tested as 100 concurrent async calls in one process, and as 12 concurrent HTTP requests in the e2e. Across processes the same `BEGIN IMMEDIATE`, busy_timeout and UNIQUE constraints apply, but that is not tested.
 7. **Verifiable fairness.** Only `seed_commit` is public and the secret is never revealed, so people cannot verify the split yet. The block-hash mix-in task should also decide when to reveal it.
 8. **Owner on another device.** The sender's rights live in a cookie, so a sender who loses the cookie (or switches device) cannot see the fund page or pay with the demo wallet.
-9. **Share links behind a proxy.** The share link uses `window.location.origin`, so behind a proxy or a custom domain it should come from configuration.
+9. *Resolved in T6 (`PUBLIC_BASE_URL`).* **Share links behind a proxy.** The share link uses `window.location.origin`, so behind a proxy or a custom domain it should come from configuration.
 10. **Script warning.** Running `scripts/*.ts` with plain `node` prints a harmless `MODULE_TYPELESS_PACKAGE_JSON` warning. I did not add `"type": "module"` to package.json, to avoid changing how Next loads its config.

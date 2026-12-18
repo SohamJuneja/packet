@@ -7,7 +7,7 @@ import { reconcileCashout } from "./pocket";
 /**
  * The background loop. Every second:
  *   1. awaiting_funding packets: ask the hub for the invoice status (Paid -> live, Expired/Cancelled -> expired);
- *   2. live packets past their 24 h -> expired;
+ *   2. live packets past their time -> expired, with unopened shares refunded to the owner's pocket;
  *   3. pending payments: follow demo funding payments on the sender, cash-outs on the hub.
  * Every transition is a conditional UPDATE, so running a tick twice (or alongside an API call) is harmless.
  */
@@ -20,11 +20,19 @@ export async function tick(deps: Deps): Promise<void> {
 
   expireLivePackets(deps);
 
+  // node_info at most once per tick, and only if some cash-out needs it (lost cash-out rule, lib/pocket.ts).
+  let alive: Promise<boolean> | undefined;
+  const hubAlive = () =>
+    (alive ??= deps.hub.nodeInfo().then(
+      () => true,
+      () => false,
+    ));
+
   const pending = deps.db
     .prepare("SELECT * FROM payments WHERE status IN ('Created', 'Inflight') ORDER BY created_at")
     .all() as unknown as PaymentRow[];
   await Promise.allSettled(
-    pending.map((row) => (row.purpose === "cashout" ? reconcileCashout(deps, row) : reconcileFundPayment(deps, row))),
+    pending.map((row) => (row.purpose === "cashout" ? reconcileCashout(deps, row, { hubAlive }) : reconcileFundPayment(deps, row))),
   );
 }
 
