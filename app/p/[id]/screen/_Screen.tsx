@@ -8,6 +8,7 @@ import { SiteFooter } from "../../../_ui/Footer";
 import { messageFor } from "../../../_ui/messages";
 import { THEME_INFO, themeVars } from "../../../_ui/themes";
 import { usePoll } from "../../../_ui/usePoll";
+import { POCKET_FUNDED_LABEL } from "../../../_ui/PassItOn";
 import type { PacketJson } from "../../_view";
 
 /** Most openers shown at once; the rest are counted. */
@@ -100,6 +101,7 @@ export default function BigScreen() {
               <p className="hand muted screen-kind">{info.name} from</p>
               <h1 className="display screen-sender">{packet.senderName}</h1>
               {packet.occasion && <p className="occasion-tag screen-occasion">{packet.occasion}</p>}
+              {packet.fundingSource === "pocket" && <p className="muted screen-small">{POCKET_FUNDED_LABEL}</p>}
               {packet.message && <p className="hand screen-message">“{packet.message}”</p>}
             </div>
           </div>
@@ -149,6 +151,7 @@ export default function BigScreen() {
                 <span className="who">
                   {c.luckiest && <Crown className="crown" />}
                   {c.name}
+                  {c.thanks && <span className="screen-thanks hand">“{c.thanks}”</span>}
                 </span>
                 <span className="amt">{c.amountCkb} CKB</span>
               </li>

@@ -2,12 +2,21 @@ import { cookies } from "next/headers";
 import { appDeps } from "@/lib/app-deps";
 import { ONE_YEAR, THIRTY_DAYS, cookieOptions, error, json, readJson } from "@/lib/http";
 import { TOKEN_RE, randomToken } from "@/lib/ids";
-import { createPacket, ownerCookieName } from "@/lib/packets";
+import { createPacket, fundFromPocket, ownerCookieName, pocketFundPrecheck, type PocketFundCode } from "@/lib/packets";
 import { POCKET_COOKIE } from "@/lib/pocket";
 import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { validateNewPacket } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
+
+const POCKET_FUND_STATUS: Record<PocketFundCode, number> = {
+  not_found: 404,
+  no_pocket: 400,
+  not_owner_pocket: 403,
+  not_awaiting_funding: 409,
+  insufficient_balance: 400,
+  cashout_pending: 409,
+};
 
 export async function POST(req: Request) {
   const limited = rateLimited(req, LIMITS.create);
@@ -23,6 +32,14 @@ export async function POST(req: Request) {
   const newPocket = !pocketToken || !TOKEN_RE.test(pocketToken);
   if (newPocket) pocketToken = randomToken();
 
+  // T10 "Pass it on": fund from this browser's pocket instead of a Fiber invoice. Checked before anything is made.
+  const fromPocket = body.fundFrom === "pocket";
+  if (fromPocket) {
+    if (newPocket) return error("no_pocket", 400);
+    const refusal = pocketFundPrecheck(appDeps(), pocketToken, input.value.totalShannons);
+    if (refusal) return error(refusal, POCKET_FUND_STATUS[refusal]);
+  }
+
   let created;
   try {
     created = await createPacket(appDeps(), input.value, pocketToken);
@@ -33,5 +50,11 @@ export async function POST(req: Request) {
 
   if (newPocket) jar.set(POCKET_COOKIE, pocketToken!, cookieOptions(req, ONE_YEAR));
   jar.set(ownerCookieName(created.id), created.ownerToken, cookieOptions(req, THIRTY_DAYS));
+  if (fromPocket) {
+    const funded = await fundFromPocket(appDeps(), created.id, pocketToken);
+    // A refusal here (a race since the precheck) leaves an unfunded packet that expires like any other.
+    if (!funded.ok) return error(funded.code, POCKET_FUND_STATUS[funded.code], { id: created.id });
+    return json({ id: created.id, fundingSource: "pocket" }, 201);
+  }
   return json({ id: created.id }, 201);
 }

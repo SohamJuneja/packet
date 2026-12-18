@@ -22,6 +22,22 @@ export default function NewPacketPage() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [occasion, setOccasion] = useState("");
+  // T10 "Pass it on": fund from this browser's pocket instead of paying a Fiber invoice.
+  const [pocketCkb, setPocketCkb] = useState<string | null>(null);
+  const [fundFrom, setFundFrom] = useState<"fiber" | "pocket">("fiber");
+
+  useEffect(() => {
+    const wantsPocket = new URLSearchParams(window.location.search).get("from") === "pocket";
+    fetch("/api/pocket", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ exists: boolean; balanceCkb: string; balanceShannons: string }>) : null))
+      .then((p) => {
+        if (p?.exists && p.balanceShannons !== "0") {
+          setPocketCkb(p.balanceCkb);
+          if (wantsPocket) setFundFrom("pocket");
+        }
+      })
+      .catch(() => undefined);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
 
@@ -66,6 +82,7 @@ export default function NewPacketPage() {
         senderName: name,
         message,
         ...(occasion.trim() ? { occasion } : {}),
+        ...(fundFrom === "pocket" ? { fundFrom: "pocket" } : {}),
       });
       if (res.status === 201 && res.body.id) {
         try {
@@ -235,10 +252,31 @@ export default function NewPacketPage() {
             {fieldError("message")}
           </div>
 
+          {pocketCkb !== null && (
+            <fieldset>
+              <legend className="field">How will you fund it?</legend>
+              <div className="segmented" aria-label="Funding">
+                <button type="button" aria-pressed={fundFrom === "fiber"} onClick={() => setFundFrom("fiber")}>
+                  Pay a Fiber invoice
+                </button>
+                <button type="button" aria-pressed={fundFrom === "pocket"} onClick={() => setFundFrom("pocket")}>
+                  Fund from my pocket ({pocketCkb} CKB available)
+                </button>
+              </div>
+              {fundFrom === "pocket" && (
+                <p className="hint">Funded from a Packet pocket (no new Fiber payment needed). It goes live at once.</p>
+              )}
+            </fieldset>
+          )}
+
           {error && !error.field && <p className="err">{error.message}</p>}
 
           <button type="submit" className="btn block" disabled={busy}>
-            {busy ? "Making your invoice…" : `Fill ${Number.isInteger(n) && n > 0 ? n : ""} envelopes`}
+            {busy
+              ? fundFrom === "pocket"
+                ? "Filling it from your pocket…"
+                : "Making your invoice…"
+              : `Fill ${Number.isInteger(n) && n > 0 ? n : ""} envelopes`}
           </button>
         </form>
         <SiteFooter />

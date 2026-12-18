@@ -12,6 +12,10 @@ export interface FiberStats {
   medianSettleMs: number | null;
   p95SettleMs: number | null;
   settleSamples: number;
+  /** T10: packets funded from a pocket (a ledger move, not a Fiber payment). Not in packetsFunded. */
+  packetsPassedOn: number;
+  /** T10: pockets that opened a share and later created a funded packet of their own. */
+  openersPassedOn: number;
   /** Sum of settled Fiber payments, CKB. */
   ckbMoved: string;
   computedAt: number;
@@ -37,7 +41,12 @@ export function computeFiberStats(db: DatabaseSync, now: number): FiberStats {
     .filter((ms): ms is number => ms !== null && ms >= 0)
     .sort((a, b) => a - b);
   return {
-    packetsFunded: count("SELECT COUNT(*) AS n FROM packets WHERE funded_at IS NOT NULL"),
+    packetsFunded: count("SELECT COUNT(*) AS n FROM packets WHERE funded_at IS NOT NULL AND funding_source = 'fiber'"),
+    packetsPassedOn: count("SELECT COUNT(*) AS n FROM packets WHERE funded_at IS NOT NULL AND funding_source = 'pocket'"),
+    openersPassedOn: count(
+      `SELECT COUNT(DISTINCT c.pocket_id) AS n FROM claims c
+       JOIN packets p ON p.owner_pocket_id = c.pocket_id AND p.funded_at IS NOT NULL AND p.created_at > c.created_at`,
+    ),
     sharesOpened: count("SELECT COUNT(*) AS n FROM claims"),
     paymentsSettled: settled.length,
     medianSettleMs: percentile(times, 0.5),

@@ -7,6 +7,7 @@ export interface PacketJson {
   senderName: string;
   message: string;
   occasion: string | null;
+  fundingSource: "fiber" | "pocket";
   totalCkb: string;
   count: number;
   openedCount: number;
@@ -16,8 +17,10 @@ export interface PacketJson {
   createdAt: number;
   fundedAt: number | null;
   expiresAt: number | null;
-  claims: { name: string; amountCkb: string; at: number; luckiest: boolean }[];
-  you: { claimed: false } | { claimed: true; amountCkb: string; name: string };
+  claims: { name: string; amountCkb: string; at: number; luckiest: boolean; thanks?: string }[];
+  you:
+    | { claimed: false }
+    | { claimed: true; amountCkb: string; name: string; thanks?: string; thanksEditableUntil?: number };
   isOwner: boolean;
   shareUrl: string | null;
   owner: null | {

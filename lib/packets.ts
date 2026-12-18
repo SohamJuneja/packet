@@ -18,6 +18,7 @@ import {
   type PaymentRow,
 } from "./payments";
 import { split, type SplitMode } from "./split";
+import { THANKS_EDIT_MS } from "./thanks-rules";
 import { publicBaseUrl } from "./urls";
 import type { NewPacket, Theme } from "./validate";
 
@@ -63,6 +64,8 @@ export interface PacketRow {
   fair_version: FairVersion;
   /** Optional label (T9.3, migration 005), e.g. "Birthday". */
   occasion: string | null;
+  /** T10 (migration 006): 'fiber' = paid over Fiber; 'pocket' = a ledger move from the creator's pocket. */
+  funding_source: "fiber" | "pocket";
 }
 
 /** DEMO_MAX_CKB (default 200): the largest packet the demo wallet will fund. */
@@ -477,7 +480,7 @@ export function creditPocket(
   db: DatabaseSync,
   pocketId: string,
   amount: bigint,
-  kind: "claim" | "cashout" | "cashout_reversal" | "refund",
+  kind: "claim" | "cashout" | "cashout_reversal" | "refund" | "pocket_fund",
   ref: string,
   at: number,
 ): bigint {
@@ -508,6 +511,8 @@ export interface ClaimView {
   amountCkb: string;
   at: number;
   luckiest: boolean;
+  /** T10: the opener's thank-you note, when they wrote one. */
+  thanks?: string;
 }
 
 export interface PacketView {
@@ -516,6 +521,8 @@ export interface PacketView {
   senderName: string;
   message: string;
   occasion: string | null;
+  /** T10: "pocket" means passed on from a Packet pocket, with no new Fiber payment. */
+  fundingSource: "fiber" | "pocket";
   totalCkb: string;
   count: number;
   openedCount: number;
@@ -527,7 +534,9 @@ export interface PacketView {
   expiresAt: number | null;
   claims: ClaimView[];
   /** This viewer's own claim, if their pocket opened this packet. */
-  you: { claimed: false } | { claimed: true; amountCkb: string; name: string };
+  you:
+    | { claimed: false }
+    | { claimed: true; amountCkb: string; name: string; thanks?: string; thanksEditableUntil?: number };
   isOwner: boolean;
   /** Absolute share link from PUBLIC_BASE_URL; null when unset (the browser then uses its own origin, dev only). */
   shareUrl: string | null;
@@ -577,8 +586,15 @@ export function packetView(
 ): PacketView {
   const { db } = deps;
   const claims = db
-    .prepare("SELECT name, amount_shannons, created_at, pocket_id FROM claims WHERE packet_id = ? ORDER BY id")
-    .all(row.id) as { name: string; amount_shannons: string; created_at: number; pocket_id: string }[];
+    .prepare("SELECT name, amount_shannons, created_at, pocket_id, thanks, thanks_at FROM claims WHERE packet_id = ? ORDER BY id")
+    .all(row.id) as {
+    name: string;
+    amount_shannons: string;
+    created_at: number;
+    pocket_id: string;
+    thanks: string | null;
+    thanks_at: number | null;
+  }[];
 
   let luckiestIdx = -1;
   if (row.status === "exhausted" && claims.length > 1) {
@@ -621,6 +637,7 @@ export function packetView(
     senderName: row.sender_name,
     message: row.message,
     occasion: row.occasion,
+    fundingSource: row.funding_source,
     totalCkb: formatCkb(row.total_shannons),
     count: row.count,
     openedCount: claims.length,
@@ -635,8 +652,19 @@ export function packetView(
       amountCkb: formatCkb(c.amount_shannons),
       at: c.created_at,
       luckiest: i === luckiestIdx,
+      // T10: present only once the opener wrote one (plain text; React renders it as text).
+      ...(c.thanks ? { thanks: c.thanks } : {}),
     })),
-    you: mine ? { claimed: true, amountCkb: formatCkb(mine.amount_shannons), name: mine.name } : { claimed: false },
+    you: mine
+      ? {
+          claimed: true,
+          amountCkb: formatCkb(mine.amount_shannons),
+          name: mine.name,
+          ...(mine.thanks_at !== null
+            ? { thanks: mine.thanks ?? "", thanksEditableUntil: mine.thanks_at + THANKS_EDIT_MS }
+            : {}),
+        }
+      : { claimed: false },
     isOwner: owner,
     shareUrl: publicBaseUrl() ? `${publicBaseUrl()}/p/${row.id}` : null,
     owner: ownerView,
@@ -681,4 +709,126 @@ function refundSummary(db: DatabaseSync, packetId: string): { shares: number; am
     .all(packetId) as { amount_shannons: string }[];
   if (rows.length === 0) return null;
   return { shares: rows.length, amountCkb: formatCkb2(rows.reduce((sum, r) => sum + BigInt(r.amount_shannons), 0n)) };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// T10: Pass it on. Fund a packet from the creator's own pocket: a ledger move, not a Fiber payment.
+// ---------------------------------------------------------------------------------------------------
+
+export type PocketFundCode =
+  | "not_found"
+  | "no_pocket"
+  | "not_owner_pocket"
+  | "not_awaiting_funding"
+  | "insufficient_balance"
+  | "cashout_pending";
+
+function pocketFundRefusal(db: DatabaseSync, pocketId: string, total: bigint): PocketFundCode | null {
+  const pocket = db.prepare("SELECT balance_shannons FROM pockets WHERE id = ?").get(pocketId) as
+    | { balance_shannons: string }
+    | undefined;
+  if (!pocket) return "no_pocket";
+  const pending = db
+    .prepare("SELECT 1 FROM payments WHERE pocket_id = ? AND purpose = 'cashout' AND status IN ('Created', 'Inflight')")
+    .get(pocketId);
+  if (pending) return "cashout_pending";
+  if (BigInt(pocket.balance_shannons) < total) return "insufficient_balance";
+  return null;
+}
+
+/** Checks before a pocket-funded packet is even created, so a refusal leaves nothing behind. */
+export function pocketFundPrecheck(deps: Deps, pocketToken: string | undefined, total: bigint): PocketFundCode | null {
+  const pocketId = pocketToken && TOKEN_RE.test(pocketToken) ? sha256Hex(pocketToken) : null;
+  if (!pocketId) return "no_pocket";
+  return pocketFundRefusal(deps.db, pocketId, total);
+}
+
+/**
+ * In ONE transaction: debit the creator's pocket (ledger kind 'pocket_fund', unique per packet), move the packet
+ * awaiting_funding -> live with funding_source 'pocket', and fix the shares exactly as markFunded does.
+ * Refused if the pocket is not the packet's creator pocket, the balance is too low, or a cash-out is pending.
+ * The packet's unused Fiber funding invoice is then cancelled on the hub, best effort.
+ */
+export async function fundFromPocket(
+  deps: Deps,
+  id: string,
+  pocketToken: string | undefined,
+): Promise<{ ok: true } | { ok: false; code: PocketFundCode }> {
+  const pocketId = pocketToken && TOKEN_RE.test(pocketToken) ? sha256Hex(pocketToken) : null;
+  if (!pocketId) return { ok: false, code: "no_pocket" };
+  const anchor = await fetchAnchor(deps.chain);
+  const { db } = deps;
+  const refused = immediate(db, (): PocketFundCode | null => {
+    const row = getPacketRow(db, id);
+    if (!row) return "not_found";
+    if (row.owner_pocket_id !== pocketId) return "not_owner_pocket";
+    if (row.status !== "awaiting_funding") return "not_awaiting_funding";
+    const total = BigInt(row.total_shannons);
+    const refusal = pocketFundRefusal(db, pocketId, total);
+    if (refusal) return refusal;
+
+    const at = deps.now();
+    creditPocket(db, pocketId, -total, "pocket_fund", id, at);
+    const version: FairVersion = anchor ? FAIR_ANCHORED : FAIR_SECRET_ONLY;
+    const moved = db
+      .prepare(
+        `UPDATE packets SET status = 'live', funded_at = ?, expires_at = ?, funding_source = 'pocket',
+           fair_block_number = ?, fair_block_hash = ?, fair_version = ?
+         WHERE id = ? AND status = 'awaiting_funding'`,
+      )
+      .run(at, at + packetLifetimeMs(), anchor ? Number(anchor.number) : null, anchor?.hash ?? null, version, id).changes;
+    if (moved !== 1) throw new Error("fundFromPocket: the packet moved inside the transaction");
+    const seed = fairSeed(row.seed_secret, version, anchor?.hash ?? null);
+    const insert = db.prepare("INSERT INTO packet_shares (packet_id, idx, amount_shannons, claimed) VALUES (?, ?, ?, 0)");
+    split(total, row.count, row.split_mode, seed).forEach((amount, idx) => insert.run(id, idx, amount.toString()));
+    return null;
+  });
+  if (refused) return { ok: false, code: refused };
+
+  const row = getPacketRow(db, id);
+  if (row) {
+    try {
+      await deps.hub.cancelInvoice(row.funding_payment_hash);
+    } catch {
+      // best effort: the packet is live either way, and the worker never polls a live packet's invoice
+    }
+  }
+  return { ok: true };
+}
+
+/** "My packets" on /pocket: the packets this pocket created, newest first. */
+export interface MyPacket {
+  id: string;
+  theme: Theme;
+  occasion: string | null;
+  totalCkb: string;
+  count: number;
+  openedCount: number;
+  status: PacketRow["status"];
+  fundingSource: "fiber" | "pocket";
+  createdAt: number;
+  refund: { shares: number; amountCkb: string } | null;
+}
+
+export function myPackets(deps: Deps, pocketToken: string | undefined): MyPacket[] {
+  const pocketId = pocketToken && TOKEN_RE.test(pocketToken) ? sha256Hex(pocketToken) : null;
+  if (!pocketId) return [];
+  const rows = deps.db
+    .prepare(
+      `SELECT p.*, (SELECT COUNT(*) FROM claims c WHERE c.packet_id = p.id) AS opened
+       FROM packets p WHERE p.owner_pocket_id = ? ORDER BY p.created_at DESC, p.rowid DESC LIMIT 50`,
+    )
+    .all(pocketId) as unknown as (PacketRow & { opened: number })[];
+  return rows.map((r) => ({
+    id: r.id,
+    theme: r.theme,
+    occasion: r.occasion,
+    totalCkb: formatCkb(r.total_shannons),
+    count: r.count,
+    openedCount: r.opened,
+    status: r.status,
+    fundingSource: r.funding_source,
+    createdAt: r.created_at,
+    refund: refundSummary(deps.db, r.id),
+  }));
 }

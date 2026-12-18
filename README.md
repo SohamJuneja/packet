@@ -10,9 +10,11 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 1. Open the live link and tap **Make a Packet**. Pick an envelope, a total (for example 8.8 CKB) and how many people (for example 4).
 2. On the next page, tap **Pay with demo wallet**. Our sender node pays the Fiber invoice and the packet goes live in about a second. Tap **Show on a big screen** and keep that tab in view.
 3. Copy the share link and open it in a second browser or a private window. Tap the envelope to open it. Your name and amount appear on the big screen within a second. Do it again in another private window to see a second share.
-4. Under the opened envelope, tap **Copy your private pocket link** and open the link in a different browser. That browser now has the same pocket.
-5. In either window, go to **My pocket** and cash out to the demo Fiber wallet. The cash-out is a real Fiber payment from our hub node, and it shows as settled within a second.
-6. Visit `/how` for the live numbers, and once every envelope is opened, visit `/p/<id>/verify` and press **Verify** to recompute the split in your own browser.
+4. Under the opened envelope, type a short note in **Say thanks** and send it. It appears under your name in the opened list, on the big screen and on the sender's page.
+5. Tap **Pass it on: send a Packet from your pocket**. Pick **Fund from my pocket** and fill a smaller packet. It goes live at once, funded from your pocket with no new Fiber payment.
+6. Under the opened envelope, tap **Copy your private pocket link** and open the link in a different browser. That browser now has the same pocket.
+7. In either window, go to **My pocket** and cash out to the demo Fiber wallet. The cash-out is a real Fiber payment from our hub node, and it shows as settled within a second.
+8. Visit `/how` for the live numbers, and once every envelope is opened, visit `/p/<id>/verify` and press **Verify** to recompute the split in your own browser.
 
 ## Features
 
@@ -20,6 +22,9 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 - **Any occasion.** Besides the four festival envelopes there is an Any occasion envelope, and every packet can carry an optional label of up to 24 characters (Birthday, Trip money back, Stream drop, Thank you). It shows on a ribbon on the envelope, on the fund page and big screen, and in the link preview.
 - **Open with no wallet.** Tap the envelope and type a first name. The share lands in a pocket tied to that browser.
 - **Cash out over Fiber** to our demo Fiber wallet, or to your own node once it has a funded route to our hub (see "What is real and what is not").
+- **Pass it on.** Someone who opened a share can send a Packet of their own straight from their pocket, on `/pocket` or right under the opened envelope. "Pass it on" closes the loop from opener to sender. Funding from a pocket is a ledger move, not a Fiber payment: in one transaction the pocket is debited and the packet goes live. It is refused if the balance is too low or a cash-out is pending, and its unopened shares come back on expiry like any packet. Everywhere it shows, it is labelled "Funded from a Packet pocket (no new Fiber payment needed)". `/how` does not count these as Fiber payments; it shows "packets passed on" and "openers who passed it on" as their own numbers.
+- **Thank-you notes.** After opening, an opener can leave one note of up to 60 characters for the sender, editable for 10 minutes. It shows under their row in the opened list, next to their name on the big screen, and on the sender's page.
+- **My packets.** `/pocket` lists the packets this pocket created, with status, how many were opened, and any refund. The header links to it.
 - **Pocket link.** People often open a packet inside the Telegram or WhatsApp browser, then come back later in their usual browser, which has no pocket. Right after opening an envelope, and on **My pocket**, you can copy a private link, `/pocket/restore#<secret>`, that opens the same pocket in any browser. The secret sits after the `#`, which browsers never send to a server, so it is not in our logs or in any query string. Anyone with the link can spend the pocket, and the page says so. If the other browser already has a different pocket, it asks which one to keep. Pockets are never merged.
 - **Big screen mode.** `/p/<id>/screen` is a full-screen page for a stream, a meetup or an event. It shows the envelope, the sender's message, a large QR code of the share link, "X of N opened" updated every second, and each opener's first name and amount as they open. When the last envelope is opened, the luckiest is crowned. It is read-only, it turns animation off for people who ask for reduced motion, and the fund page links to it as **Show on a big screen**.
 - **Refunds.** Unopened shares go back to the creator's pocket when the packet expires.
@@ -120,7 +125,8 @@ Another early user wanted to send money for any reason, not just festivals, so w
   - demo funding: 5 per 10 minutes;
   - opening: 30 per minute;
   - cash-out: 10 per 10 minutes;
-  - restoring a pocket from its link: 10 per 10 minutes.
+  - restoring a pocket from its link: 10 per 10 minutes;
+  - thank-you notes: 20 per 10 minutes.
 - **No floats:** amounts are BigInt shannons, stored as text in SQLite.
 - **One pending cash-out per pocket**, and **one cash-out per invoice**.
 
@@ -198,7 +204,7 @@ The Fiber node setup is in [infra/](infra/).
 ### Tests
 
 ```bash
-pnpm test                    # 240 tests in 24 files
+pnpm test                    # 253 tests in 25 files
 pnpm typecheck
 ```
 

@@ -14,6 +14,7 @@ import { SiteFooter } from "../../../_ui/Footer";
 import { Openers } from "../../_Openers";
 import type { PacketJson } from "../../_view";
 import { TESTNET_LINE } from "@/lib/testnet-copy";
+import { POCKET_FUNDED_LABEL } from "../../../_ui/PassItOn";
 
 export default function FundPage() {
   const { id } = useParams<{ id: string }>();
@@ -209,8 +210,11 @@ function Share({ packet, url }: { packet: PacketJson; url: string }) {
     <section className="card tilt-r mt-6 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="display text-xl">{packet.status === "exhausted" ? "All opened!" : "Your packet is live"}</h2>
-        <span className="pill ok">Funded{settle != null ? ` in ${settle} ms` : ""}</span>
+        <span className="pill ok">
+          {packet.fundingSource === "pocket" ? "Funded" : `Funded${settle != null ? ` in ${settle} ms` : ""}`}
+        </span>
       </div>
+      {packet.fundingSource === "pocket" && <p className="hint">{POCKET_FUNDED_LABEL}</p>}
       <p className="share-link">{url}</p>
       <div className="grid gap-3">
         <button type="button" className="btn plain" onClick={copy}>

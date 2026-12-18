@@ -12,9 +12,14 @@ export function TopBar({ pocket = true }: { pocket?: boolean }) {
         Packet
       </Link>
       {pocket && (
-        <Link href="/pocket" className="pocket-link">
-          My pocket
-        </Link>
+        <nav className="flex items-center gap-3">
+          <Link href="/pocket#my-packets" className="link text-sm font-bold">
+            My packets
+          </Link>
+          <Link href="/pocket" className="pocket-link">
+            My pocket
+          </Link>
+        </nav>
       )}
     </header>
   );

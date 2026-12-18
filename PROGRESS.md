@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T9.3)
+# Packet: progress (T3 to T10)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,82 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T10: pass it on and thanks
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **253 passed** in 25 files (240 before, 13 new in `lib/t10-pass-it-on.test.ts`) |
+| Typecheck, build | clean |
+| End-to-end (mock) | **PASS, 26/26** |
+| Browser run (Chrome, mock) | open, then thanks, then Pass it on from `/new?from=pocket`. The new packet is live at once with the pocket label; the pocket goes 10 to 4 CKB; My packets lists it; the sender sees the thanks as text; `/how` shows both new numbers |
+
+What was built:
+
+1. **Pass it on.**
+   - "Pass it on: send a Packet from your pocket" appears on `/pocket` (when there is money and no pending cash-out) and under an opened envelope. It opens `/new?from=pocket`.
+   - `/new` shows "Fund from my pocket (X CKB available)" as a funding choice whenever this browser's pocket has money; the link preselects it.
+   - `POST /api/packets` with `fundFrom: "pocket"`:
+     - runs `pocketFundPrecheck` first, so nothing is created on a refusal;
+     - then creates the packet;
+     - then calls `fundFromPocket`.
+   - In ONE transaction, `fundFromPocket`:
+     - debits the creator's pocket with ledger kind `pocket_fund` (unique per packet through a partial unique index);
+     - moves the packet `awaiting_funding` to `live` with `funding_source = 'pocket'`;
+     - fixes the shares exactly as Fiber funding does, including the CKB block anchor.
+   - It is refused for:
+     - a low balance (`insufficient_balance`);
+     - a pending cash-out (`cashout_pending`);
+     - a pocket that is not the creator's (`not_owner_pocket`);
+     - a packet already funded (`not_awaiting_funding`).
+   - Unopened shares refund to the creator's pocket on expiry, through the unchanged path.
+   - The label "Funded from a Packet pocket (no new Fiber payment needed)" shows on:
+     - the fund page;
+     - the open page;
+     - the big screen;
+     - My packets;
+     - the `/new` choice.
+   - The pocket history calls the debit "Passed on as a new Packet (no Fiber payment)".
+2. **`/how` stats.**
+   - "packets funded" became "packets funded over Fiber" and counts only `funding_source = 'fiber'`.
+   - Pocket funding writes no payment row, so it never counts as a Fiber payment or as CKB moved.
+   - New: "packets passed on", and "openers who passed it on". The second counts distinct pockets that claimed a share and later created a funded packet.
+3. **Thank-you notes.**
+   - Under the opened envelope, "Say thanks to <sender>".
+   - At most 60 code points, cleaned by `cleanText`.
+   - One per claim: it lives on the claim row.
+   - Editable for 10 minutes after it is first sent, then fixed (`thanks_locked`).
+   - It shows under that opener's row in the opened list, which is also the sender's fund page, and next to their name on the big screen.
+   - It is rendered as React text. A note like `<b>not bold</b>` showed literally in the browser run.
+   - Rate limit: `THANKS_LIMIT`, 20 per 10 minutes per IP.
+4. **My packets** on `/pocket`:
+   - the packets this pocket created, with status, opened count, refund, and the pocket label when it applies;
+   - each links to its fund page;
+   - the header has a "My packets" link to `/pocket#my-packets`.
+5. **README.**
+   - Steps 4 and 5 of "Try it in 60 seconds" are new.
+   - Features gains Pass it on (with the line that it closes the loop from opener to sender), Thank-you notes and My packets.
+   - The rate limit list and the test count are updated.
+
+Migration 006:
+- `packets.funding_source`, default `'fiber'`;
+- `claims.thanks` and `claims.thanks_at`;
+- the ledger rebuilt, as in 003, to allow `pocket_fund`, with `ledger_one_pocket_fund`.
+
+Decisions:
+
+1. **Two existing test lines changed because a migration was added.**
+   - `lib/migrations.test.ts` now expects `[3, 4, 5, 6]`.
+   - `lib/t93-occasion.test.ts`:
+     - expects `[5, 6]` and schema version 6;
+     - sets the new `funding_source` column aside when comparing rows (asserting it is `'fiber'`), like it already did for `occasion`.
+
+   These assertions list migrations and columns, so any new migration has to change them. No text-pinning test was edited.
+2. **The invoice behind a pocket-funded packet.** A pocket-funded packet is still created with a hub invoice, because `createPacket` and the schema always have one. Right after pocket funding, that invoice is cancelled on the hub, best effort. The worker never polls a live packet's invoice. This keeps `createPacket` unchanged.
+3. **New fields only when present.** A claim's `thanks`, and `you.thanks` / `you.thanksEditableUntil`, appear only once a note exists. Existing tests that compare whole views keep passing.
+4. **The thanks edit window.** The 10 minutes start when the note is first sent, not when the envelope was opened. Someone who reads the packet later can still write one.
+5. **One allowed use of raw HTML.** The big screen's only raw HTML is the QR code SVG, which the qrcode library builds from the share link. The test allows exactly that one `dangerouslySetInnerHTML` and nothing else.
+6. **No new screenshots for T10** (not asked).
 
 ## T9.3: any occasion
 

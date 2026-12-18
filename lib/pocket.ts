@@ -68,7 +68,7 @@ export interface PocketView {
   balanceCkb: string;
   balanceShannons: string;
   history: {
-    kind: "claim" | "cashout" | "cashout_reversal" | "refund";
+    kind: "claim" | "cashout" | "cashout_reversal" | "refund" | "pocket_fund";
     amountCkb: string;
     signed: string;
     label: string;
@@ -88,7 +88,7 @@ export function pocketView(deps: Deps, token: string | undefined): PocketView {
   const ledger = deps.db
     .prepare(
       `SELECT l.kind, l.amount_shannons, l.ref, l.created_at, p.sender_name
-       FROM ledger l LEFT JOIN packets p ON l.kind IN ('claim', 'refund') AND p.id = l.ref
+       FROM ledger l LEFT JOIN packets p ON l.kind IN ('claim', 'refund', 'pocket_fund') AND p.id = l.ref
        WHERE l.pocket_id = ? ORDER BY l.id DESC LIMIT 50`,
     )
     .all(pocketId) as { kind: PocketView["history"][number]["kind"]; amount_shannons: string; created_at: number; sender_name: string | null }[];
@@ -118,7 +118,9 @@ export function pocketView(deps: Deps, token: string | undefined): PocketView {
               ? "Unopened shares returned from your packet"
               : l.kind === "cashout"
                 ? "Cash-out"
-                : "Cash-out failed, returned",
+                : l.kind === "pocket_fund"
+                  ? "Passed on as a new Packet (no Fiber payment)"
+                  : "Cash-out failed, returned",
         at: l.created_at,
       };
     }),

@@ -25,6 +25,10 @@ export const MESSAGES: Record<string, string> = {
   no_route: "Fiber can't find a route to that invoice right now. Nothing was spent. Your node needs a channel to our hub.",
   invalid_link: "That pocket link doesn't work. Check you copied all of it.",
   network: "We couldn't reach Packet. Check your connection and try again.",
+  not_owner_pocket: "Only the pocket that made this packet can fund it.",
+  invalid_thanks: "Write a short thank-you, up to 60 characters.",
+  not_claimed: "Open an envelope first, then you can say thanks.",
+  thanks_locked: "Your thank-you can no longer be changed.",
   rate_limited: "That's a lot of tries in a short time. Please wait a few minutes and try again.",
 };
 

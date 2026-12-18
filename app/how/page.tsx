@@ -35,9 +35,11 @@ export default function HowPage() {
             {mock && <b>This server runs in mock mode, so these payments are simulated.</b>}
           </p>
           <div className="stat-grid mt-3">
-            <Stat value={stats.packetsFunded.toLocaleString("en-US")} label="packets funded" />
+            <Stat value={stats.packetsFunded.toLocaleString("en-US")} label="packets funded over Fiber" />
             <Stat value={stats.sharesOpened.toLocaleString("en-US")} label="shares opened" />
             <Stat value={stats.paymentsSettled.toLocaleString("en-US")} label="Fiber payments settled" />
+            <Stat value={stats.packetsPassedOn.toLocaleString("en-US")} label="packets passed on (from a pocket, no new Fiber payment)" />
+            <Stat value={stats.openersPassedOn.toLocaleString("en-US")} label="openers who passed it on" />
             <Stat value={`${stats.ckbMoved} CKB`} label="moved through Fiber" />
             <Stat value={ms(stats.medianSettleMs)} label="median settle time" />
             <Stat value={ms(stats.p95SettleMs)} label={`p95 settle time (${stats.settleSamples} timed)`} />

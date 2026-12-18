@@ -8,6 +8,8 @@ import { SiteFooter } from "../../_ui/Footer";
 import { OPENED_TESTNET_NOTE } from "@/lib/testnet-copy";
 import { messageFor } from "../../_ui/messages";
 import { PocketLink } from "../../_ui/PocketLink";
+import { POCKET_FUNDED_LABEL, PassItOn } from "../../_ui/PassItOn";
+import { SayThanks } from "../_Thanks";
 import { THEME_INFO, themeVars } from "../../_ui/themes";
 import { TopBar } from "../../_ui/TopBar";
 import { postJson, usePoll } from "../../_ui/usePoll";
@@ -114,6 +116,7 @@ export default function OpenPacketPage() {
         <p className="hand muted text-lg">{info.name} for you</p>
         <h1 className="display text-[1.9rem]">From {packet.senderName}</h1>
         {packet.message && <p className="hand mx-auto mt-2 max-w-[22rem] text-lg">“{packet.message}”</p>}
+        {packet.fundingSource === "pocket" && <p className="hint">{POCKET_FUNDED_LABEL}</p>}
       </div>
 
       <div
@@ -152,6 +155,8 @@ export default function OpenPacketPage() {
             <Link href="/pocket" className="btn block">
               Go to my pocket
             </Link>
+            <SayThanks packet={packet} onSaved={refresh} />
+            <PassItOn className="mx-auto max-w-[22rem]" />
             <PocketLink className="mx-auto max-w-[22rem]" />
           </div>
         )}

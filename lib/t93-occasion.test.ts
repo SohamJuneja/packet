@@ -136,11 +136,14 @@ describe("migration 005 on a populated database", () => {
     db.close();
 
     db = openDb(data, v4); // reopen at v4, then run the real migrations directory
-    expect(migrate(db)).toEqual([5]);
-    expect(schemaVersion(db)).toBe(5);
+    expect(migrate(db)).toEqual([5, 6]); // T10: 006 follows 005
+    expect(schemaVersion(db)).toBe(6); // T10: 006 follows 005
 
     const after = db.prepare("SELECT * FROM packets ORDER BY id").all() as Record<string, unknown>[];
-    expect(after.map(({ occasion, ...rest }) => (expect(occasion).toBeNull(), rest))).toEqual(before);
+    // T10: migration 006 also runs here and adds funding_source, 'fiber' for every packet made before it
+    expect(
+      after.map(({ occasion, funding_source, ...rest }) => (expect(occasion).toBeNull(), expect(funding_source).toBe("fiber"), rest)),
+    ).toEqual(before);
     expect(db.prepare("SELECT COUNT(*) AS n FROM packet_shares").get()).toEqual({ n: 3 });
     expect(db.prepare("SELECT COUNT(*) AS n FROM claims").get()).toEqual({ n: 1 });
     expect(db.prepare("SELECT COUNT(*) AS n FROM payments").get()).toEqual({ n: 1 });

@@ -29,6 +29,7 @@ export function Openers({ packet }: { packet: PacketJson }) {
                 {c.luckiest && <span className="hand muted"> luckiest!</span>}
               </span>
               <span className="amt">{c.amountCkb} CKB</span>
+              {c.thanks && <span className="thanks hand">“{c.thanks}”</span>}
             </li>
           ))}
         </ul>

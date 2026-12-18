@@ -1153,3 +1153,20 @@ body {
   font-size: clamp(1rem, 1.6vw, 1.7rem);
   margin-top: 0.5rem;
 }
+
+/* T10: thank-you notes */
+.festive .openers li {
+  flex-wrap: wrap;
+}
+.festive .openers .thanks {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-top: -0.15rem;
+}
+.festive .screen-thanks {
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-size: 0.8em;
+  margin-left: 0.6rem;
+}

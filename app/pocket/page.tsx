@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { ActivityStrip } from "../_ui/ActivityStrip";
 import { messageFor } from "../_ui/messages";
 import { PocketLink } from "../_ui/PocketLink";
+import { PassItOn } from "../_ui/PassItOn";
+import { MyPackets } from "./_MyPackets";
 import { TopBar } from "../_ui/TopBar";
 import { postJson, usePoll } from "../_ui/usePoll";
 
@@ -25,7 +27,7 @@ interface PocketJson {
   balanceCkb: string;
   balanceShannons: string;
   history: {
-    kind: "claim" | "cashout" | "cashout_reversal" | "refund";
+    kind: "claim" | "cashout" | "cashout_reversal" | "refund" | "pocket_fund";
     amountCkb: string;
     signed: string;
     label: string;
@@ -158,7 +160,11 @@ export default function PocketPage() {
           </section>
         )}
 
+        {hasMoney && !pocket?.pending && <PassItOn className="mt-6" />}
+
         {pocket?.exists && <PocketLink className="mt-6" />}
+
+        <MyPackets />
 
         {pocket && pocket.history.length > 0 && (
           <section className="mt-6">
