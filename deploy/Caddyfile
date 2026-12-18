@@ -1,6 +1,6 @@
 # Packet behind Caddy, with automatic HTTPS (Let's Encrypt).
 # Install as /etc/caddy/Caddyfile. PACKET_DOMAIN comes from Caddy's environment, set by a systemd drop-in
-# (see DEPLOY.md), e.g. packet-demo.eastus.cloudapp.azure.com.
+# (see DEPLOY.md), e.g. packetfi.indiasouthcentral.cloudapp.azure.com.
 
 {$PACKET_DOMAIN} {
 	encode zstd gzip

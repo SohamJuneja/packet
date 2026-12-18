@@ -1,5 +1,5 @@
 /**
- * PUBLIC_BASE_URL, e.g. https://packet-demo.eastus.cloudapp.azure.com: the origin used for share links and any
+ * PUBLIC_BASE_URL, e.g. https://packetfi.indiasouthcentral.cloudapp.azure.com: the origin used for share links and any
  * other absolute URL. Returns null when unset or invalid; the browser's own origin is then only a dev fallback.
  */
 export function publicBaseUrl(): string | null {

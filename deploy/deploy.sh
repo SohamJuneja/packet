@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Pull, build and restart Packet. Run as the packet user on the server:
-#   sudo -u packet /opt/packet/app/deploy/deploy.sh
-# Needs the sudoers rule from DEPLOY.md (packet may run: systemctl restart packet-app).
+# Pull, build and restart Packet. Run as the packetapp user on the server:
+#   sudo -u packetapp /opt/packetapp/deploy/deploy.sh
+# Needs the sudoers rule from DEPLOY.md (packetapp may run only: systemctl restart packet-web).
+# Touches only /opt/packetapp; /opt/packet belongs to the Fiber nodes.
 set -euo pipefail
 
-APP_DIR=/opt/packet/app
-ENV_FILE=/etc/packet/app.env
+APP_DIR=/opt/packetapp
+ENV_FILE=/etc/packetapp/app.env
 
 # Everything is inside main, which bash parses in full before running: `git pull` may rewrite this file.
 main() {
@@ -26,8 +27,8 @@ main() {
   set +a
   pnpm build
 
-  echo "==> restart packet-app"
-  sudo systemctl restart packet-app
+  echo "==> restart packet-web"
+  sudo systemctl restart packet-web
 
   echo "==> waiting for http://127.0.0.1:3000/api/status"
   local status=""
@@ -37,7 +38,7 @@ main() {
     sleep 1
   done
   if [ -z "$status" ]; then
-    echo "packet-app did not answer within 30 s; see: journalctl -u packet-app -n 50" >&2
+    echo "packet-web did not answer within 30 s; see: journalctl -u packet-web -n 50" >&2
     exit 1
   fi
   printf '%s' "$status" | node -e '

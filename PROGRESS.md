@@ -12,7 +12,28 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
 
-## T7: judge polish
+## T7.1: VM paths
+
+The deploy kit now matches the VM.
+
+| What | Before | Now |
+| --- | --- | --- |
+| user | `packet` | `packetapp` |
+| code | `/opt/packet/app` | `/opt/packetapp` |
+| service | `packet-app` | `packet-web` |
+| service file | `deploy/packet-app.service` | `deploy/packet-web.service` |
+| backup cron | `deploy/packet-backup.cron` | `deploy/packetapp-backup.cron` |
+| sudo rule | `systemctl restart packet-app` | `systemctl restart packet-web` only |
+| domain in docs | `packet-demo.eastus.…` | `packetfi.indiasouthcentral.cloudapp.azure.com` |
+
+The database stays in `/var/lib/packet`, now owned by `packetapp`. `Wants=` and `After=` still list `packet-hub`, `packet-sender` and `packet-receiver`. `/opt/packet` belongs to the Fiber nodes, and nothing in the kit touches it.
+
+Decisions:
+
+1. The env file moved from `/etc/packet/app.env` to `/etc/packetapp/app.env`, so that nothing of the app's sits in a `packet` path that may belong to the node setup.
+2. `packetapp`'s home is `/home/packetapp`, not `/opt/packetapp`. That keeps corepack and pnpm caches out of the git working tree. The service still has `ProtectHome=true`, because it needs nothing from the home directory.
+3. The npm package name in `package.json` (`packet-app`) is not a deploy name and was left as it is.
+
 
 T7 adds a provably fair split anchored to CKB, link previews, a `/how` page for judges, and a footer on every
 page. Everything was verified in mock mode on this machine. Funding fetched the tip header from the **real** CKB
@@ -170,10 +191,10 @@ machine cannot reach them. Run them on the server (steps 8 and 9 of [deploy/DEPL
   - `pnpm e2e:live` uses 8.8 CKB, 4 shares, 6 openers, waits up to 30 s for funding, and cashes out 1 CKB.
 - **C9–C14 Deploy kit** in [deploy/](deploy/):
   - `Caddyfile`
-  - `packet-app.service`
+  - `packet-web.service` (named `packet-app.service` until T7.1)
   - `app.env.example`
   - `deploy.sh`
-  - `backup.sh` and `packet-backup.cron`
+  - `backup.sh` and `packetapp-backup.cron`
   - `DEPLOY.md`
 
 ### New tests (34)
@@ -273,9 +294,9 @@ machine cannot reach them. Run them on the server (steps 8 and 9 of [deploy/DEPL
     - It uses `Wants=` and `After=` on the three node units, not `Requires=`. If a node is down, the app still starts and shows that node as unreachable.
     - It is hardened: `ProtectSystem=strict`, and it can write only `/var/lib/packet` and `.next`.
 19. **`deploy.sh`.**
-    - It sources `/etc/packet/app.env` before `pnpm build`, so `metadataBase` gets `PUBLIC_BASE_URL`.
+    - It sources `/etc/packetapp/app.env` before `pnpm build`, so `metadataBase` gets `PUBLIC_BASE_URL`.
     - Its body is inside `main()`, because `git pull` may rewrite the script while it runs.
-    - Its sudo rule allows only `systemctl restart packet-app`.
+    - Its sudo rule allows only `systemctl restart packet-web`.
 20. **pnpm version pinned.**
     - Added `"packageManager": "pnpm@12.14.0"` so corepack on the server uses the same pnpm.
     - pnpm 12 records this in `pnpm-lock.yaml`. `pnpm install --frozen-lockfile` was verified.
@@ -283,7 +304,7 @@ machine cannot reach them. Run them on the server (steps 8 and 9 of [deploy/DEPL
 22. **Backups.**
     - `sqlite3 .backup` gives a consistent copy while the app writes in WAL mode.
     - File names use UTC timestamps. The newest 48 are kept, by modification time.
-    - The cron job runs as `packet`.
+    - The cron job runs as `packetapp`.
 23. **Mock restarts heal themselves now.**
     - Awaiting packets stop being polled 2 minutes after their funding expiry.
     - Pending cash-outs that the fresh mock hub never saw are failed and re-credited after 3 minutes, by the lost cash-out rule.

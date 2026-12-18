@@ -1,6 +1,0 @@
-# Packet database backup every 30 minutes, keeping the last 48.
-# Install as /etc/cron.d/packet-backup (owner root, mode 644; the file name must not contain a dot).
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-
-*/30 * * * * packet /opt/packet/app/deploy/backup.sh >> /var/lib/packet/backups/backup.log 2>&1

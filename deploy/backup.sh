@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Online backup of packet.db with sqlite3's .backup (safe while the app is writing). Keeps the newest 48
-# (one day at every 30 minutes). Run as the packet user; scheduled by deploy/packet-backup.cron.
+# (one day at every 30 minutes). Run as the packetapp user; scheduled by deploy/packetapp-backup.cron.
 set -euo pipefail
 
 DATA_DIR="${DATA_DIR:-/var/lib/packet}"

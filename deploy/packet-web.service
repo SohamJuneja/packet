@@ -1,5 +1,6 @@
-# Packet web app. Install as /etc/systemd/system/packet-app.service, then:
-#   sudo systemctl daemon-reload && sudo systemctl enable --now packet-app
+# Packet web app. Install as /etc/systemd/system/packet-web.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now packet-web
+# Runs as packetapp from /opt/packetapp. /opt/packet belongs to the Fiber nodes and is never touched.
 [Unit]
 Description=Packet (red envelopes over Fiber) web app
 After=network-online.target packet-hub.service packet-sender.service packet-receiver.service
@@ -7,10 +8,10 @@ Wants=network-online.target packet-hub.service packet-sender.service packet-rece
 
 [Service]
 Type=simple
-User=packet
-Group=packet
-WorkingDirectory=/opt/packet/app
-EnvironmentFile=/etc/packet/app.env
+User=packetapp
+Group=packetapp
+WorkingDirectory=/opt/packetapp
+EnvironmentFile=/etc/packetapp/app.env
 Environment=NODE_ENV=production
 # Bound to loopback only: Caddy is the public entry point.
 ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
@@ -24,7 +25,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/packet -/opt/packet/app/.next
+ReadWritePaths=/var/lib/packet -/opt/packetapp/.next
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
