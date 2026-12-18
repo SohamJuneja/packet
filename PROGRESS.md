@@ -88,7 +88,7 @@ What was built:
 2. **`/how` stats.**
    - "packets funded" became "packets funded over Fiber" and counts only `funding_source = 'fiber'`.
    - Pocket funding writes no payment row, so it never counts as a Fiber payment or as CKB moved.
-   - New: "packets passed on", and "openers who passed it on". The second counts distinct pockets that claimed a share and later created a funded packet.
+   - New: "packets passed on", and "openers who later sent a packet". The second counts distinct pockets that claimed a share and later created a funded packet.
 3. **Thank-you notes.**
    - Under the opened envelope, "Say thanks to <sender>".
    - At most 60 code points, cleaned by `cleanText`.

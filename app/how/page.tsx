@@ -82,7 +82,10 @@ export default function HowPage() {
         <section className="card tilt-r prose mt-6 text-[0.95rem] leading-snug">
           <h2 className="display mb-2 text-xl">Why Fiber</h2>
           <p>
-            A standard CKB cell needs 61 CKB to exist, so a 3.41 CKB gift to someone new is not possible on layer 1.
+            On CKB layer 1, every person who receives needs a wallet first, and every claim is its own on-chain
+            transaction with its own cell (at least 61 CKB). In a real group most people have no wallet, and a stream
+            with 500 viewers would mean 500 transactions. With Fiber the sender pays once, in about 70 ms, and nobody
+            needs a wallet until they choose to cash out.
           </p>
           <p>{settleSentence(stats, mock)}</p>
         </section>
