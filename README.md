@@ -3,7 +3,7 @@
 Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any group chat: you pay one Fiber invoice, share a link, and each person who taps it gets a share they can cash out over Fiber, with no wallet needed to open it.
 
 - Live on CKB testnet: https://packetfi.indiasouthcentral.cloudapp.azure.com
-- Demo video: https://youtu.be/nerYkR_W1Wk
+- Demo video: https://youtu.be/NTWKsi-8YNI
 
 ## Try it in 60 seconds
 
