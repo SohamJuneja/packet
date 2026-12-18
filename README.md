@@ -80,10 +80,11 @@ fnn v0.10.1, our three nodes on one VM:
 
 | Path | Time |
 | --- | --- |
-| Sender to hub | 255 ms |
-| Hub to receiver | 282 ms |
-| Sender to receiver via hub | 261 ms (318 ms after a reboot) |
-| Opening a channel | 87 s and 89 s |
+| Sender to hub (first smoke test, 17 Dec) | 255 ms |
+| Hub to receiver (first smoke test, 17 Dec) | 282 ms |
+| Sender to receiver via hub (first smoke test, 17 Dec) | 261 ms (318 ms after a reboot) |
+| Opening a channel (first smoke test, 17 Dec) | 87 s and 89 s |
+| Live median from `/how` at submission | 88 ms (54 ms funding and 88 ms cash-out seen in the demo video) |
 
 Live numbers from `/how` at submission: 12 packets funded, 42 shares opened, 22 Fiber payments, 460.61 CKB moved, median 88 ms (includes our own test runs).
 
@@ -93,7 +94,7 @@ Red packets already exist on CKB L1 (pckt, JoyGift, Felix), but each L1 claim ne
 
 On L1, every person who receives needs a wallet first. In a real group chat most people have none, so most of the group cannot open the packet at all. Then every claim is its own on-chain transaction: a stream with 500 viewers would mean 500 transactions. Each of those claims also needs its own cell for the receiver, and a cell must hold at least 61 CKB, which makes small gifts to new people impractical on L1.
 
-With Fiber the sender pays one invoice, inside an open channel. In our testnet measurements it settled in 255 to 318 ms, and the fee is close to zero. Nobody needs a wallet until they choose to cash out.
+With Fiber the sender pays one invoice, inside an open channel. In our first smoke test on 17 Dec it settled in 255 to 318 ms; the live median from `/how` at submission is 88 ms (54 ms funding and 88 ms cash-out seen in the demo video). The fee is close to zero. Nobody needs a wallet until they choose to cash out.
 
 ## What is real and what is not
 
