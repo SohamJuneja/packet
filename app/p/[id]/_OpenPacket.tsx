@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Envelope } from "../../_ui/Envelope";
 import { SiteFooter } from "../../_ui/Footer";
 import { messageFor } from "../../_ui/messages";
+import { PocketLink } from "../../_ui/PocketLink";
 import { THEME_INFO, themeVars } from "../../_ui/themes";
 import { TopBar } from "../../_ui/TopBar";
 import { postJson, usePoll } from "../../_ui/usePoll";
@@ -149,6 +150,7 @@ export default function OpenPacketPage() {
             <Link href="/pocket" className="btn block">
               Go to my pocket
             </Link>
+            <PocketLink className="mx-auto max-w-[22rem]" />
           </div>
         )}
 

@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T7)
+# Packet: progress (T3 to T9)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,71 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T9: closing gaps before judging
+
+| Check | Result |
+| --- | --- |
+| Unit tests (`pnpm test`) | **220 passed** in 21 files (204 before, 16 new in 3 new files; no existing test changed) |
+| Typecheck | clean |
+| Build | clean (only the usual `metadataBase` warning, as the local build has no `PUBLIC_BASE_URL`) |
+| End-to-end (`pnpm e2e:mock` against `pnpm start`) | **PASS, 26/26** (the 21 earlier checks plus 5 new ones) |
+| Browser check of `/pocket/restore` in Chrome | restore, conflict (keep and switch) and a bad link all behave; the token was in no request URL |
+| Server log | the tokens used were grepped for in the server log: not there |
+
+What was built:
+
+1. **Pocket link.**
+   - The "Keep your pocket" card offers **Copy your private pocket link**. It shows on `/pocket`, and under the envelope right after it is opened.
+   - The link is `/pocket/restore#<token>`. The browser gets the path from `GET /api/pocket/link`, a no-store response, read only by our own pages.
+   - `/pocket/restore` reads the fragment, removes it from the address bar with `history.replaceState`, and POSTs `{"token"}` as JSON to `/api/pocket/restore`. That route sets `packet_pocket` (httpOnly, SameSite=Lax, one year) and the page goes to `/pocket`.
+   - Rate limit: 10 per 10 minutes per IP.
+   - The warning line: "Anyone with this link can spend your pocket, so keep it to yourself."
+   - If the browser already holds a different pocket, the route answers 409 `pocket_conflict` with both balances and names. The page asks which to keep:
+     - **Keep this browser's pocket** changes nothing.
+     - **Use the pocket from the link** re-sends with `keep: "link"`.
+     - Before switching, the page offers to copy this browser's own pocket link.
+   - Nothing is ever merged. No money moves in any of these paths.
+   - A malformed token and an unknown token both get exactly `404 {"error":"invalid_link"}`.
+   - The restore page has `noindex` and `referrer: no-referrer`.
+2. **Big screen mode.**
+   - `/p/:id/screen` is landscape first: a two-column grid on wide screens, one column on tall ones. It has:
+     - the theme envelope, the sender and the message;
+     - a large QR code of the share link;
+     - "X of N opened" with the envelope dots, polled every second;
+     - openers newest first (up to 12, then "and N more"). A new opener pops in with a gold glow that fades.
+   - When every envelope is open, a banner crowns the luckiest, and their row gets the crown.
+   - It is read-only and uses the same public `GET /api/packets/:id` as the open page. It has no owner controls, only a **Full screen** button.
+   - The animations sit under `prefers-reduced-motion`, which turns them off (the global rule plus a specific one).
+   - The fund page links to it as **Show on a big screen**, in a new tab.
+3. **`/how`.**
+   - "About 300 ms" is gone.
+   - With at least 3 timed payments, the sentence quotes our live median: "On Fiber it settles in N ms (the median of our M timed payments) for a fee near zero."
+   - Otherwise it keeps the measured numbers: "On Fiber it settled in 255 to 318 ms in our testnet measurements, for a fee near zero."
+4. **Screenshots and README.**
+   - New screenshots:
+     - `15-big-screen.png`: 1920x1080, live, one opener just arrived;
+     - `16-pocket-link.png`: phone, the prompt under an opened envelope;
+     - `17-big-screen-all-opened.png`: the luckiest crowned.
+   - The README gains both features in "Try it in 60 seconds" and in a new "Features" section, plus a third screenshot row. The test and e2e counts, the page list, the repo layout and the rate limits were updated.
+
+Decisions:
+
+1. **Restore limit kept out of `LIMITS`.** The restore rate limit is a separate `RESTORE_LIMIT` constant. An existing T6 test pins the `LIMITS` object exactly, and existing tests are not rewritten. The sweep still accounts for its window.
+2. **How the page gets the token.** The pocket cookie stays httpOnly. The page asks `GET /api/pocket/link` for the path, instead of making the cookie readable by scripts. The response is no-store, and a cross-site page cannot read it.
+3. **Clipboard fallback.** Some in-app browsers block the clipboard. Copying then falls back to a read-only text field with the link selected.
+4. **When a browser counts as having a pocket.** Only when its cookie points at a pocket row. A malformed cookie, or one with no pocket, is replaced without asking, because there is nothing to lose. Every case with a real pocket asks.
+5. **The conflict answer.** `pocket_conflict` shows both pockets' balances and names. Only a person holding a valid link can get it, and the pocket in the link is theirs to see. The current browser's pocket is the one asking.
+6. **No live median in mock mode.** `/how` never quotes the median in mock mode, because those times are simulated. There it shows the measured range.
+7. **"First names".** Opener names on the big screen are exactly the names in the opened list (what each opener typed as their first name). No extra trimming, so the two pages always agree.
+8. **Footer on the big screen.** The big screen keeps the site footer, so the "real Fiber payments" line is visible on a stream.
+9. **Separate screenshot script.** The new screenshots come from `scripts/screenshots-t9.ts`, so the existing ones were not retaken with new random data. `06-packet-opened.png` predates the pocket card, so it does not show it; `16-pocket-link.png` does.
+10. **Features section.** The README had no feature list, so T9 adds a short "Features" section after "Try it in 60 seconds".
+11. **Logging checks.** "Never in server logs" is checked three ways:
+    - a unit test captures console and stdout/stderr during every restore path;
+    - a source test makes sure the link code has no `console.` call and never reads `searchParams`;
+    - a manual grep of the production server log for the tokens a real Chrome run used.
+    `next start` logs no request lines. Caddy's access log would hold only the path, since browsers never send the fragment.
 
 ## T8: README for judges
 

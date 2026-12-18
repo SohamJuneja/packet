@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { fiberMode } from "@/lib/fiber/nodes";
-import { fiberStats } from "@/lib/stats";
+import { fiberStats, settleSentence } from "@/lib/stats";
 import { SiteFooter } from "../_ui/Footer";
 import { TopBar } from "../_ui/TopBar";
 
@@ -65,7 +65,7 @@ export default function HowPage() {
           <p>
             A standard CKB cell needs 61 CKB to exist, so a 3.41 CKB gift to someone new is not possible on layer 1.
           </p>
-          <p>On Fiber it settles in about 300 ms for a fee near zero.</p>
+          <p>{settleSentence(stats, mock)}</p>
         </section>
 
         <p className="mt-6 text-center">

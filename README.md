@@ -8,10 +8,22 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 ## Try it in 60 seconds
 
 1. Open the live link and tap **Make a Packet**. Pick an envelope, a total (for example 8.8 CKB) and how many people (for example 4).
-2. On the next page, tap **Pay with demo wallet**. Our sender node pays the Fiber invoice and the packet goes live in about a second.
-3. Copy the share link and open it in a second browser or a private window. Tap the envelope to open it. Do it again in another private window to see a second share.
-4. In that window, go to **My pocket** and cash out to the demo Fiber wallet. The cash-out is a real Fiber payment from our hub node, and it shows as settled within a second.
-5. Visit `/how` for the live numbers, and once every envelope is opened, visit `/p/<id>/verify` and press **Verify** to recompute the split in your own browser.
+2. On the next page, tap **Pay with demo wallet**. Our sender node pays the Fiber invoice and the packet goes live in about a second. Tap **Show on a big screen** and keep that tab in view.
+3. Copy the share link and open it in a second browser or a private window. Tap the envelope to open it. Your name and amount appear on the big screen within a second. Do it again in another private window to see a second share.
+4. Under the opened envelope, tap **Copy your private pocket link** and open the link in a different browser. That browser now has the same pocket.
+5. In either window, go to **My pocket** and cash out to the demo Fiber wallet. The cash-out is a real Fiber payment from our hub node, and it shows as settled within a second.
+6. Visit `/how` for the live numbers, and once every envelope is opened, visit `/p/<id>/verify` and press **Verify** to recompute the split in your own browser.
+
+## Features
+
+- **One invoice in, a share for everyone.** The sender pays one Fiber invoice. The packet is split into lucky or equal shares.
+- **Open with no wallet.** Tap the envelope and type a first name. The share lands in a pocket tied to that browser.
+- **Cash out to any Fiber invoice**, or to our demo Fiber wallet.
+- **Pocket link.** People often open a packet inside the Telegram or WhatsApp browser, then come back later in their usual browser, which has no pocket. Right after opening an envelope, and on **My pocket**, you can copy a private link, `/pocket/restore#<secret>`, that opens the same pocket in any browser. The secret sits after the `#`, which browsers never send to a server, so it is not in our logs or in any query string. Anyone with the link can spend the pocket, and the page says so. If the other browser already has a different pocket, it asks which one to keep. Pockets are never merged.
+- **Big screen mode.** `/p/<id>/screen` is a full-screen page for a stream, a meetup or an event. It shows the envelope, the sender's message, a large QR code of the share link, "X of N opened" updated every second, and each opener's first name and amount as they open. When the last envelope is opened, the luckiest is crowned. It is read-only, it turns animation off for people who ask for reduced motion, and the fund page links to it as **Show on a big screen**.
+- **Refunds.** Unopened shares go back to the creator's pocket when the packet expires.
+- **A split you can check**, at `/p/<id>/verify` (see Fairness).
+- **Link previews** with the sender's name and the total, and **live Fiber numbers** at `/how`.
 
 ## Screenshots
 
@@ -25,6 +37,10 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
     <td><img src="docs/screenshots/07-pocket-cashed-out.png" width="200" alt="Pocket after a cash-out"></td>
     <td><img src="docs/screenshots/12-verify-revealed.png" width="200" alt="In-browser fairness check"></td>
     <td><img src="docs/screenshots/11-how.png" width="200" alt="How Packet uses Fiber, with live numbers"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/15-big-screen.png" width="420" alt="Big screen mode while openers come in"></td>
+    <td><img src="docs/screenshots/16-pocket-link.png" width="200" alt="The private pocket link prompt after opening an envelope"></td>
   </tr>
 </table>
 
@@ -95,7 +111,8 @@ Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone
   - creating a packet: 10 per 10 minutes;
   - demo funding: 5 per 10 minutes;
   - opening: 30 per minute;
-  - cash-out: 10 per 10 minutes.
+  - cash-out: 10 per 10 minutes;
+  - restoring a pocket from its link: 10 per 10 minutes.
 - **No floats:** amounts are BigInt shannons, stored as text in SQLite.
 - **One pending cash-out per pocket**, and **one cash-out per invoice**.
 
@@ -118,13 +135,14 @@ One Next.js app talks JSON-RPC to the three fnn nodes on the same VM. It keeps i
 
 | Path | What |
 | --- | --- |
-| `app/` | Pages, plus API routes under `app/api`. Pages: `/`, `/new`, `/p/[id]`, `/p/[id]/fund`, `/p/[id]/verify`, `/pocket`, `/how`, `/status`. Also link-preview images. |
+| `app/` | Pages, plus API routes under `app/api`. Pages: `/`, `/new`, `/p/[id]`, `/p/[id]/fund`, `/p/[id]/screen`, `/p/[id]/verify`, `/pocket`, `/pocket/restore`, `/how`, `/status`. Also link-preview images. |
 | `lib/fiber/` | `FiberClient` interface, live JSON-RPC client, mock nodes, wire decoders. |
 | `lib/packets.ts`, `lib/pocket.ts`, `lib/payments.ts` | Create, fund, open, refund; pockets and cash-outs. |
+| `lib/pocket-link.ts` | The private pocket link and restoring it in another browser. |
 | `lib/split.ts`, `lib/fair.ts` | The split and the fairness check. They are browser-safe, so the verify page uses the same code. |
 | `lib/worker.ts` | The one-second loop. |
 | `migrations/` | Numbered SQL migrations. |
-| `scripts/` | `e2e.ts` (mock or live), `live-probe.ts` (checks the real nodes), `screenshots.ts`. |
+| `scripts/` | `e2e.ts` (mock or live), `live-probe.ts` (checks the real nodes), `screenshots.ts` and `screenshots-t9.ts`. |
 | `deploy/` | Caddyfile, systemd unit, env template, deploy and backup scripts. |
 | `docs/screenshots/` | Screenshots. |
 
@@ -141,7 +159,7 @@ To check the whole flow against a production build:
 
 ```bash
 pnpm build && pnpm start     # terminal 1
-pnpm e2e:mock                # terminal 2: 21 checks, prints PASS or FAIL
+pnpm e2e:mock                # terminal 2: 26 checks, prints PASS or FAIL
 ```
 
 Settings are in `.env.example`:
@@ -171,7 +189,7 @@ The Fiber node setup is in [infra/](infra/).
 ### Tests
 
 ```bash
-pnpm test                    # 204 tests in 18 files
+pnpm test                    # 220 tests in 21 files
 pnpm typecheck
 ```
 
@@ -185,6 +203,9 @@ What the tests cover:
 - fee caps and rate limits;
 - migrations;
 - the fairness check, including tampering;
+- the pocket link: restoring, bad tokens, never merging, and the token staying out of logs and query strings;
+- the big screen page: read-only, linked from the fund page, reduced motion;
+- the settle time sentence on `/how`;
 - the live probe, against a fake fnn.
 
 ## Known limits and roadmap

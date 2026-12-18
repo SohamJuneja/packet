@@ -18,6 +18,9 @@ export const LIMITS = {
   cashout: { name: "cashout", max: 10, windowMs: 10 * 60_000 },
 } as const satisfies Record<string, Limit>;
 
+/** Restoring a pocket from its private link. Kept out of LIMITS so the agreed T6 set stays as it was. */
+export const RESTORE_LIMIT: Limit = { name: "pocket-restore", max: 10, windowMs: 10 * 60_000 };
+
 type Store = Map<string, number[]>;
 const globalForLimits = globalThis as typeof globalThis & { __packetRateLimits?: Store };
 
@@ -41,7 +44,7 @@ export function hit(limit: Limit, key: string, now = Date.now(), s: Store = stor
 }
 
 function sweep(s: Store, now: number): void {
-  const longest = Math.max(...Object.values(LIMITS).map((l) => l.windowMs));
+  const longest = Math.max(RESTORE_LIMIT.windowMs, ...Object.values(LIMITS).map((l) => l.windowMs));
   for (const [id, times] of s) if (times.every((t) => now - t >= longest)) s.delete(id);
 }
 

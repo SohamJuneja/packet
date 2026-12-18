@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ActivityStrip } from "../_ui/ActivityStrip";
 import { messageFor } from "../_ui/messages";
+import { PocketLink } from "../_ui/PocketLink";
 import { TopBar } from "../_ui/TopBar";
 import { postJson, usePoll } from "../_ui/usePoll";
 
@@ -149,6 +150,8 @@ export default function PocketPage() {
             </form>
           </section>
         )}
+
+        {pocket?.exists && <PocketLink className="mt-6" />}
 
         {pocket && pocket.history.length > 0 && (
           <section className="mt-6">

@@ -12,6 +12,8 @@
  * live: the same steps with real money kept small: 8.8 CKB, 4 shares, 6 openers, up to 30 s for funding, and the
  *       luckiest pocket cashes out exactly 1 CKB. Spends 8.8 CKB from the sender node (to our own hub) and 1 CKB
  *       from the hub to the demo receiver, plus routing fees capped by the app.
+ * Both modes then check the private pocket link (a fresh cookie jar restores the cashed-out pocket, a bad token
+ *       gets only invalid_link, another pocket gets pocket_conflict) and that the big screen page renders.
  * Prints a table and PASS/FAIL.
  *
  * Each run sends a random X-Forwarded-For so that, when the server has TRUST_PROXY=1 and is reached directly,
@@ -260,6 +262,42 @@ async function main(): Promise<boolean> {
       !text.includes("Guest") &&
       !text.includes(winner.jar.cookies.get("packet_pocket")!),
   );
+
+  // 8. T9: the private pocket link moves a pocket to another browser; a bad link learns nothing.
+  const token = winner.jar.cookies.get("packet_pocket")!;
+  const link = await call(winner.jar, "GET", "/api/pocket/link");
+  const linkPath = String(link.json.path ?? "");
+  check(
+    "pocket link",
+    "/pocket/restore#<token>, no query",
+    `${link.status} ${linkPath.replace(token, "<token>")}`,
+    link.status === 200 && linkPath === `/pocket/restore#${token}` && !linkPath.includes("?"),
+  );
+  const phone = new Jar("Phone browser");
+  const bad = await call(phone, "POST", "/api/pocket/restore", { token: "x".repeat(43) });
+  check("restore with a bad token", "404 invalid_link only", `${bad.status} ${JSON.stringify(bad.json)}`, bad.status === 404 && JSON.stringify(bad.json) === '{"error":"invalid_link"}');
+  const restored = await call(phone, "POST", "/api/pocket/restore", { token });
+  const phonePocket = await call(phone, "GET", "/api/pocket");
+  check(
+    "restore in a fresh browser",
+    `200, same pocket (${ckb(expectedLeft)} CKB)`,
+    `${restored.status} ${restored.json.outcome ?? restored.json.error}, ${phonePocket.json.balanceCkb} CKB`,
+    restored.status === 200 && phone.cookies.get("packet_pocket") === token && phonePocket.json.balanceShannons === expectedLeft.toString(),
+  );
+  const other = wins.find((w) => w !== winner);
+  if (other) {
+    const conflict = await call(other.jar, "POST", "/api/pocket/restore", { token });
+    check(
+      "restore over a different pocket",
+      "409 pocket_conflict, cookie kept",
+      `${conflict.status} ${conflict.json.error}`,
+      conflict.status === 409 && conflict.json.error === "pocket_conflict" && other.jar.cookies.get("packet_pocket") !== token,
+    );
+  }
+
+  // 9. T9: big screen page renders.
+  const screenRes = await fetch(`${BASE}/p/${id}/screen`, { headers: { "x-forwarded-for": RUN_IP } });
+  check("big screen page", "200 html", `${screenRes.status} ${screenRes.headers.get("content-type")}`, screenRes.status === 200 && (screenRes.headers.get("content-type") ?? "").includes("text/html"));
 
   return rows.every((r) => r.ok);
 }

@@ -62,3 +62,19 @@ export function fiberStats(db: DatabaseSync, now = Date.now()): FiberStats {
 export function clearStatsCache(): void {
   delete cache.__packetStats;
 }
+
+/** Fewest timed payments before /how quotes our own median instead of the numbers measured by hand. */
+export const MIN_SETTLE_SAMPLES = 3;
+/** Measured on testnet with our three fnn v0.10.1 nodes (see README, Measured on testnet). */
+export const MEASURED_SETTLE_RANGE = "255 to 318 ms";
+
+/**
+ * The settle-time sentence on /how. Uses the live median once at least MIN_SETTLE_SAMPLES payments were timed by
+ * the node, but never in mock mode, where the times are simulated.
+ */
+export function settleSentence(stats: Pick<FiberStats, "medianSettleMs" | "settleSamples">, mock: boolean): string {
+  if (!mock && stats.medianSettleMs !== null && stats.settleSamples >= MIN_SETTLE_SAMPLES) {
+    return `On Fiber it settles in ${stats.medianSettleMs.toLocaleString("en-US")} ms (the median of our ${stats.settleSamples.toLocaleString("en-US")} timed payments) for a fee near zero.`;
+  }
+  return `On Fiber it settled in ${MEASURED_SETTLE_RANGE} in our testnet measurements, for a fee near zero.`;
+}

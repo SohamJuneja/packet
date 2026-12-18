@@ -228,6 +228,9 @@ function Share({ packet, url }: { packet: PacketJson; url: string }) {
           </a>
         </div>
       </div>
+      <a className="btn plain small block" href={`/p/${packet.id}/screen`} target="_blank" rel="noopener">
+        Show on a big screen
+      </a>
       <p className="hint">
         The link works for 24 hours. The split was fixed when you paid (commitment {packet.seedCommit.slice(0, 10)}…).
       </p>
