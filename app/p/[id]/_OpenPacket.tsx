@@ -135,7 +135,7 @@ export default function OpenPacketPage() {
             <span className="font-bold">CKB</span>
             <span className="hand muted mt-1 text-sm">{info.wish}</span>
           </div>
-          <Envelope theme={packet.theme} part="body" className="layer tear-body" />
+          <Envelope theme={packet.theme} part="body" className="layer tear-body" occasion={packet.occasion} />
           {!instant && <Envelope theme={packet.theme} part="strip" className="layer tear-strip" />}
           {phase === "opened" && !instant && <Confetti colors={[info.accent, info.body, "#fffaf0"]} />}
         </button>

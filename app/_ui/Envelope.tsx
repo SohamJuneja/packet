@@ -19,11 +19,14 @@ export function Envelope({
   part = "whole",
   className,
   title,
+  occasion,
 }: {
   theme: Theme;
   part?: "whole" | "strip" | "body";
   className?: string;
   title?: string;
+  /** T9.3: optional label drawn on a small ribbon across the lower envelope (React escapes it: text only). */
+  occasion?: string | null;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const t = THEME_INFO[theme];
@@ -78,13 +81,51 @@ export function Envelope({
           <polyline points={TEAR.join(" ")} fill="none" stroke={t.accent} strokeWidth="1" strokeDasharray="2 3" opacity="0.7" />
         )}
       </g>
+      {occasion && part !== "strip" && <OccasionRibbon text={occasion} theme={theme} />}
     </svg>
+  );
+}
+
+/** A notched ribbon across the lower envelope with the occasion on it. Long labels are squeezed to fit. */
+function OccasionRibbon({ text, theme }: { text: string; theme: Theme }) {
+  const t = THEME_INFO[theme];
+  const long = Array.from(text).length > 15;
+  return (
+    <g className="occasion-ribbon">
+      <path d="M2,252 L198,252 L188,265 L198,278 L2,278 L12,265 Z" fill="#FFFAF0" stroke={t.deep} strokeWidth="2" />
+      <text
+        x="100"
+        y="270"
+        textAnchor="middle"
+        fontSize="14"
+        fontWeight="700"
+        fill={t.deep}
+        fontFamily="ui-rounded, 'Segoe UI', system-ui, sans-serif"
+        {...(long ? { textLength: 160, lengthAdjust: "spacingAndGlyphs" } : {})}
+      >
+        {text}
+      </text>
+    </g>
   );
 }
 
 function Motif({ theme }: { theme: Theme }) {
   const t = THEME_INFO[theme];
   switch (theme) {
+    case "any":
+      return (
+        <g>
+          {/* a gift ribbon tied round the envelope, with a bow and two tails */}
+          <rect x="91" y="110" width="18" height="184" fill={t.accent} />
+          <rect x="10" y="196" width="182" height="18" fill={t.accent} />
+          <path d="M100,205 C78,176 50,180 58,200 C64,216 86,214 100,205 Z" fill={t.accent} stroke={t.deep} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M100,205 C122,176 150,180 142,200 C136,216 114,214 100,205 Z" fill={t.accent} stroke={t.deep} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M96,210 L80,244 L88,240 L92,249 Z" fill={t.accent} stroke={t.deep} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M104,210 L120,244 L112,240 L108,249 Z" fill={t.accent} stroke={t.deep} strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="100" cy="205" r="8" fill={t.accent} stroke={t.deep} strokeWidth="2.5" />
+          <path d="M70,192 q6,4 12,2 M118,194 q6,2 12,-2" stroke={t.deep} strokeWidth="1.5" fill="none" opacity="0.5" />
+        </g>
+      );
     case "hongbao":
       return (
         <g>

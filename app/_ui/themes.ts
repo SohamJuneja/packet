@@ -16,6 +16,15 @@ export interface ThemeInfo {
 }
 
 export const THEME_INFO: Record<Theme, ThemeInfo> = {
+  any: {
+    name: "Any occasion",
+    occasion: "Birthdays, thanks, anything",
+    body: "#2F5D62",
+    deep: "#1E3E42",
+    accent: "#E9C46A",
+    presets: ["10", "25", "50", "100"],
+    wish: "Just for you",
+  },
   hongbao: {
     name: "Hongbao",
     occasion: "Lunar New Year",

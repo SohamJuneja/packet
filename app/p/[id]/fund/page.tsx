@@ -42,7 +42,7 @@ export default function FundPage() {
   return (
     <Shell theme={packet.theme}>
       <div className="flex items-center gap-4">
-        <Envelope theme={packet.theme} className="h-24 w-16 flex-none -rotate-6" />
+        <Envelope theme={packet.theme} className="h-24 w-16 flex-none -rotate-6" occasion={packet.occasion} />
         <div>
           <h1 className="display text-[1.7rem]">
             {packet.totalCkb} CKB in {packet.count} {packet.count === 1 ? "envelope" : "envelopes"}
@@ -50,6 +50,7 @@ export default function FundPage() {
           <p className="muted">
             {THEME_INFO[packet.theme].name} from {packet.senderName}
           </p>
+          {packet.occasion && <p className="occasion-tag mt-1">{packet.occasion}</p>}
         </div>
       </div>
       <p className="testnet-note mt-3">{TESTNET_LINE}</p>

@@ -95,10 +95,11 @@ export default function BigScreen() {
       <div className="screen-grid">
         <section className="screen-left">
           <div className="screen-from">
-            <Envelope theme={packet.theme} className="screen-envelope" />
+            <Envelope theme={packet.theme} className="screen-envelope" occasion={packet.occasion} />
             <div>
               <p className="hand muted screen-kind">{info.name} from</p>
               <h1 className="display screen-sender">{packet.senderName}</h1>
+              {packet.occasion && <p className="occasion-tag screen-occasion">{packet.occasion}</p>}
               {packet.message && <p className="hand screen-message">“{packet.message}”</p>}
             </div>
           </div>

@@ -17,6 +17,7 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 ## Features
 
 - **One invoice in, a share for everyone.** The sender pays one Fiber invoice. The packet is split into lucky or equal shares.
+- **Any occasion.** Besides the four festival envelopes there is an Any occasion envelope, and every packet can carry an optional label of up to 24 characters (Birthday, Trip money back, Stream drop, Thank you). It shows on a ribbon on the envelope, on the fund page and big screen, and in the link preview.
 - **Open with no wallet.** Tap the envelope and type a first name. The share lands in a pocket tied to that browser.
 - **Cash out over Fiber** to our demo Fiber wallet, or to your own node once it has a funded route to our hub (see "What is real and what is not").
 - **Pocket link.** People often open a packet inside the Telegram or WhatsApp browser, then come back later in their usual browser, which has no pocket. Right after opening an envelope, and on **My pocket**, you can copy a private link, `/pocket/restore#<secret>`, that opens the same pocket in any browser. The secret sits after the `#`, which browsers never send to a server, so it is not in our logs or in any query string. Anyone with the link can spend the pocket, and the page says so. If the other browser already has a different pocket, it asks which one to keep. Pockets are never merged.
@@ -90,6 +91,8 @@ Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone
 
 The first real users asked whether the money was real, so we added testnet labels: the landing page, the fund page, the opened envelope and link previews now say it is testnet CKB with no cash value.
 
+Another early user wanted to send money for any reason, not just festivals, so we added an Any occasion envelope with a custom label.
+
 - **Real:** funding a packet and cashing out are Fiber payments on CKB testnet, between real fnn nodes.
 - **Custodial:** opening a packet credits a pocket in our own ledger. It is not a Fiber payment per share. This is the same pattern as a Cashu mint, and as Fiber Link. It is what lets someone with no wallet open a share in one tap.
 - **The demo wallets** are our own sender and receiver nodes.
@@ -147,7 +150,7 @@ One Next.js app talks JSON-RPC to the three fnn nodes on the same VM. It keeps i
 | `lib/split.ts`, `lib/fair.ts` | The split and the fairness check. They are browser-safe, so the verify page uses the same code. |
 | `lib/worker.ts` | The one-second loop. |
 | `migrations/` | Numbered SQL migrations. |
-| `scripts/` | `e2e.ts` (mock or live), `live-probe.ts` (checks the real nodes), `screenshots.ts` and `screenshots-t9.ts`. |
+| `scripts/` | `e2e.ts` (mock or live), `live-probe.ts` (checks the real nodes), `screenshots.ts`, `screenshots-t9.ts` and `screenshots-t93.ts`. |
 | `deploy/` | Caddyfile, systemd unit, env template, deploy and backup scripts. |
 | `docs/screenshots/` | Screenshots. |
 
@@ -195,7 +198,7 @@ The Fiber node setup is in [infra/](infra/).
 ### Tests
 
 ```bash
-pnpm test                    # 220 tests in 21 files
+pnpm test                    # 240 tests in 24 files
 pnpm typecheck
 ```
 

@@ -10,12 +10,14 @@ import type { SplitMode } from "./split";
 
 /** Input rules for a new packet. Shared by the API (authoritative) and the /new form (hints only). */
 
-export const THEMES = ["hongbao", "shagun", "duitraya", "lixi"] as const;
+/** "any" (Any occasion, T9.3) is listed first in the picker. */
+export const THEMES = ["any", "hongbao", "shagun", "duitraya", "lixi"] as const;
 export type Theme = (typeof THEMES)[number];
 export const SPLIT_MODES: readonly SplitMode[] = ["lucky", "equal"];
 
 export const NAME_MAX = 40;
 export const MESSAGE_MAX = 120;
+export const OCCASION_MAX = 24;
 
 export interface NewPacket {
   theme: Theme;
@@ -24,6 +26,8 @@ export interface NewPacket {
   totalShannons: bigint;
   count: number;
   splitMode: SplitMode;
+  /** Optional label such as "Birthday" (T9.3). Absent when not given. */
+  occasion?: string;
 }
 
 export type Invalid = { ok: false; field: string; message: string };
@@ -45,6 +49,21 @@ export function validateName(input: unknown, field = "name"): Validated<string> 
   if (name === null || textLength(name) < 1) return { ok: false, field, message: "Please enter a name." };
   if (textLength(name) > NAME_MAX) return { ok: false, field, message: `Names are at most ${NAME_MAX} characters.` };
   return { ok: true, value: name };
+}
+
+/**
+ * The optional occasion label: control characters stripped (cleanText), at most OCCASION_MAX code points.
+ * Missing, null or blank means no occasion (value null). Always rendered as text, never as HTML.
+ */
+export function validateOccasion(input: unknown): Validated<string | null> {
+  if (input === undefined || input === null) return { ok: true, value: null };
+  const occasion = cleanText(input);
+  if (occasion === null) return { ok: false, field: "occasion", message: "The occasion must be text." };
+  if (occasion === "") return { ok: true, value: null };
+  if (textLength(occasion) > OCCASION_MAX) {
+    return { ok: false, field: "occasion", message: `Occasions are at most ${OCCASION_MAX} characters.` };
+  }
+  return { ok: true, value: occasion };
 }
 
 /** Accepts a CKB amount as a decimal string ("88.5") or a whole number. Never a fractional JS number. */
@@ -93,6 +112,9 @@ export function validateNewPacket(body: unknown): Validated<NewPacket> {
     return { ok: false, field: "message", message: `Messages are at most ${MESSAGE_MAX} characters.` };
   }
 
+  const occasion = validateOccasion(b.occasion);
+  if (!occasion.ok) return occasion;
+
   return {
     ok: true,
     value: {
@@ -102,6 +124,7 @@ export function validateNewPacket(body: unknown): Validated<NewPacket> {
       totalShannons: total,
       count,
       splitMode: splitMode as SplitMode,
+      ...(occasion.value !== null ? { occasion: occasion.value } : {}),
     },
   };
 }

@@ -4,7 +4,7 @@ import { SiteFooter } from "../_ui/Footer";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { MAX_COUNT, MIN_COUNT, UNIT_SHANNONS, formatCkbShort, parseCkbInput } from "@/lib/money";
-import { MESSAGE_MAX, NAME_MAX, THEMES, textLength, type Theme } from "@/lib/validate";
+import { MESSAGE_MAX, NAME_MAX, OCCASION_MAX, THEMES, textLength, type Theme } from "@/lib/validate";
 import { Envelope } from "../_ui/Envelope";
 import { messageFor } from "../_ui/messages";
 import { THEME_INFO, themeVars } from "../_ui/themes";
@@ -21,6 +21,7 @@ export default function NewPacketPage() {
   const [mode, setMode] = useState<"lucky" | "equal">("lucky");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
+  const [occasion, setOccasion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
 
@@ -64,6 +65,7 @@ export default function NewPacketPage() {
         splitMode: mode,
         senderName: name,
         message,
+        ...(occasion.trim() ? { occasion } : {}),
       });
       if (res.status === 201 && res.body.id) {
         try {
@@ -113,6 +115,25 @@ export default function NewPacketPage() {
               ))}
             </div>
           </fieldset>
+
+          <div>
+            <label className="field" htmlFor="occasion">
+              Occasion <span className="muted font-normal">(optional)</span>
+            </label>
+            <input
+              id="occasion"
+              className="input"
+              autoComplete="off"
+              value={occasion}
+              onChange={(e) => setOccasion(e.target.value)}
+              placeholder="Birthday, Trip money back, Stream drop, Thank you"
+              aria-invalid={error?.field === "occasion"}
+            />
+            <p className="hint text-right">
+              {textLength(occasion.trim())}/{OCCASION_MAX}
+            </p>
+            {fieldError("occasion")}
+          </div>
 
           <div>
             <label className="field" htmlFor="total">

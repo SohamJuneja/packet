@@ -6,6 +6,7 @@ export interface PacketJson {
   theme: Theme;
   senderName: string;
   message: string;
+  occasion: string | null;
   totalCkb: string;
   count: number;
   openedCount: number;

@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T9.2)
+# Packet: progress (T3 to T9.3)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,69 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T9.3: any occasion
+
+User feedback: "the categories are too limited, I want to send for any purpose".
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **240 passed** in 24 files (229 before, 11 new in `lib/t93-occasion.test.ts`) |
+| Typecheck, build | clean |
+| End-to-end (mock) | **PASS, 26/26** |
+| Served HTML and image | a packet with occasion "Trip money back" has `og:title` "Mei sent you a Packet for Trip money back" and a PNG preview showing the label under the name; a 25-character occasion gets `400 invalid_input`, field `occasion` |
+
+What changed:
+
+1. **Theme `any` ("Any occasion").**
+   - Palette: teal paper, deep teal flap, warm gold trim.
+   - A new drawn motif: a gift ribbon tied round the envelope, with a bow and two tails.
+   - Presets 10, 25, 50, 100.
+   - It is first in `THEMES`, so it comes first in the picker, where it spans the full width above the four festival envelopes. It is also in the landing hero and the line under the landing button.
+   - The default theme on `/new` is still Hongbao.
+2. **Occasion field.**
+   - Optional, for every theme, on `/new`. The placeholder is "Birthday, Trip money back, Stream drop, Thank you", with a counter showing x/24.
+   - `validateOccasion`:
+     - runs `cleanText`, which strips control characters and collapses whitespace;
+     - counts length in code points, at most 24;
+     - treats blank as none;
+     - rejects anything that is not text.
+   - It is stored in `packets.occasion` (migration 005) and returned in the packet view.
+   - It is always rendered as React text, SVG `<text>` or Satori text, never as HTML.
+3. **Where it shows.**
+   - A ribbon is drawn on the envelope SVG (`OccasionRibbon`) on:
+     - the open page (the torn envelope body);
+     - the fund page;
+     - the big screen.
+   - The fund page and the big screen also show it as a readable tag next to the sender.
+   - Link preview title: "<sender> sent you a Packet for <occasion>".
+   - The OG image shows it as a label under the sender name.
+4. **Migration 005.**
+   - SQLite cannot change the theme CHECK in place, and three tables reference `packets`, so the table is rebuilt under `PRAGMA defer_foreign_keys = ON`:
+     - copy the rows to a temp table;
+     - drop `packets`;
+     - create the new table, with `any` allowed and the `occasion` column;
+     - copy the rows back, which clears the deferred FK violations before COMMIT;
+     - drop the temp table and recreate `packets_by_status`.
+   - A test builds a populated v4 database and migrates it. The test checks that:
+     - every packet row is identical and gains `occasion` NULL;
+     - shares, claims and payments are intact;
+     - `PRAGMA foreign_key_check` is empty;
+     - foreign keys are still enforced;
+     - `any` is accepted and other themes are still rejected.
+5. **README.**
+   - The requested line, after the testnet line.
+   - An "Any occasion" bullet in Features.
+   - The test count is now 240 in 24 files. It had been stale since T9.1.
+6. **Screenshots.** `01-landing`, `02-new` (Any occasion with "Birthday") and `06-packet-opened` (the ribbon on the envelope) were retaken with `scripts/screenshots-t93.ts`. During the capture only, the MOCK badge is pinned to the page bottom.
+
+Decisions:
+
+1. **One existing assertion changed.** In `lib/migrations.test.ts`, the list of migrations applied to a v2 database is now `[3, 4, 5]`, not `[3, 4]`. It lists every migration after 002, so any new migration must change it. T7 made the same change for 004. Nothing else in the test changed.
+2. **Preview title, without editing tests.** A T7 test pins `packetShareText`, and a T9.2 test checks that the page calls `packetPreviewText(row)`. So the occasion title comes from a new `withOccasionTitle(packetPreviewText(row), row)`, plus a `packetPreviewTextWithOccasion` helper for tests. Neither old function changed.
+3. **The occasion key is left out when empty.** `validateNewPacket` only adds `occasion` when one was given. Existing tests that compare the whole value keep passing, and a missing occasion is stored as NULL.
+4. **Long labels on the ribbon.** Labels over 15 code points are squeezed to fit (`textLength` with `spacingAndGlyphs`), not cut off.
+5. **Default theme.** Hongbao stays the default on `/new`. Any occasion is first in the list but not preselected, so existing flows and scripts behave as before.
 
 ## T9.2: testnet clarity
 

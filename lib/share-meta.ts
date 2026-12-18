@@ -28,6 +28,23 @@ export function packetPreviewText(row: { sender_name: string; total_shannons: st
   return { ...text, description: `${text.description}${PREVIEW_TESTNET_SUFFIX}` };
 }
 
+/**
+ * T9.3: the /p/:id preview with the occasion. Title "<sender> sent you a Packet for <occasion>" when one is set,
+ * otherwise exactly packetPreviewText. The description keeps the " (testnet)" suffix.
+ */
+export function withOccasionTitle(text: ShareText, row: { sender_name: string; occasion: string | null }): ShareText {
+  return row.occasion ? { ...text, title: `${row.sender_name} sent you a Packet for ${row.occasion}` } : text;
+}
+
+export function packetPreviewTextWithOccasion(row: {
+  sender_name: string;
+  total_shannons: string;
+  count: number;
+  occasion: string | null;
+}): ShareText {
+  return withOccasionTitle(packetPreviewText(row), row);
+}
+
 /** Sender name for the preview image: trimmed to fit, never empty. */
 export function ogSenderName(name: string | undefined): string {
   const n = (name ?? "").trim();

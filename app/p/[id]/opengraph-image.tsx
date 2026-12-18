@@ -39,6 +39,24 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ display: "flex", flexDirection: "column", flex: 1, color: "#FFF8EC" }}>
           <div style={{ display: "flex", fontSize: 34, color: t.accent, letterSpacing: 2 }}>{t.name.toUpperCase()}</div>
           <div style={{ display: "flex", fontSize: sender.length > 16 ? 58 : 72, lineHeight: 1.1, marginTop: 16 }}>{sender}</div>
+          {row?.occasion ? (
+            <div style={{ display: "flex", marginTop: 12 }}>
+              <div
+                style={{
+                  display: "flex",
+                  background: "#FFFAF0",
+                  color: t.deep,
+                  fontSize: 34,
+                  fontWeight: 700,
+                  padding: "6px 26px",
+                  borderRadius: 10,
+                  border: "4px solid #2B1B17",
+                }}
+              >
+                {row.occasion}
+              </div>
+            </div>
+          ) : null}
           <div style={{ display: "flex", fontSize: 46, marginTop: 6, opacity: 0.92 }}>sent you a Packet</div>
           <div style={{ display: "flex", marginTop: 44 }}>
             <div

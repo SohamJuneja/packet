@@ -61,6 +61,8 @@ export interface PacketRow {
   fair_block_number: number | null;
   fair_block_hash: string | null;
   fair_version: FairVersion;
+  /** Optional label (T9.3, migration 005), e.g. "Birthday". */
+  occasion: string | null;
 }
 
 /** DEMO_MAX_CKB (default 200): the largest packet the demo wallet will fund. */
@@ -124,8 +126,8 @@ export async function createPacket(
     .prepare(
       `INSERT INTO packets (id, owner_token_hash, theme, sender_name, message, total_shannons, count, split_mode,
          status, funding_invoice, funding_payment_hash, funding_expires_at, seed_secret, seed_commit, created_at,
-         owner_pocket_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_funding', ?, ?, ?, ?, ?, ?, ?)`,
+         owner_pocket_id, occasion)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_funding', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -143,6 +145,7 @@ export async function createPacket(
       sha256Hex(seed),
       now,
       ownerPocketId,
+      input.occasion ?? null,
     );
   });
   return { id, ownerToken };
@@ -512,6 +515,7 @@ export interface PacketView {
   theme: Theme;
   senderName: string;
   message: string;
+  occasion: string | null;
   totalCkb: string;
   count: number;
   openedCount: number;
@@ -616,6 +620,7 @@ export function packetView(
     theme: row.theme,
     senderName: row.sender_name,
     message: row.message,
+    occasion: row.occasion,
     totalCkb: formatCkb(row.total_shannons),
     count: row.count,
     openedCount: claims.length,

@@ -26,7 +26,7 @@ export default function Home() {
           <Link href="/new" className="btn block text-lg">
             Make a Packet
           </Link>
-          <p className="hand muted text-center">Hongbao · Shagun · Duit Raya · Lì xì</p>
+          <p className="hand muted text-center">Any occasion · Hongbao · Shagun · Duit Raya · Lì xì</p>
         </div>
 
         <section className="card tilt-r mt-8">

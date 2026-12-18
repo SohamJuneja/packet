@@ -19,7 +19,7 @@ describe("migration 003", () => {
         db.prepare("INSERT INTO ledger (pocket_id, kind, amount_shannons, ref, created_at) VALUES ('p1', 'refund', '1', 'z', 3)").run(),
       ).toThrow(/CHECK/);
 
-      expect(migrate(db)).toEqual([3, 4]); // T7: migration 004 now follows 003
+      expect(migrate(db)).toEqual([3, 4, 5]); // T7: 004 follows 003; T9.3: 005 follows 004
       expect(db.prepare("SELECT id, kind, amount_shannons FROM ledger ORDER BY id").all()).toEqual([
         { id: 1, kind: "claim", amount_shannons: "700" },
         { id: 2, kind: "cashout", amount_shannons: "-200" },

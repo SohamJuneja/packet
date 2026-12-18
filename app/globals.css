@@ -1133,3 +1133,23 @@ body {
   font-weight: 650;
   color: var(--ink-soft);
 }
+
+/* T9.3: Any occasion and the occasion label */
+.festive .theme-grid .theme-opt:first-child {
+  grid-column: 1 / -1;
+}
+.festive .occasion-tag {
+  display: inline-block;
+  padding: 0.1rem 0.65rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fffaf0;
+  color: var(--env-deep);
+  font-weight: 750;
+  font-size: 0.85rem;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.festive .screen-occasion {
+  font-size: clamp(1rem, 1.6vw, 1.7rem);
+  margin-top: 0.5rem;
+}
