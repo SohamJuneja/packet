@@ -1,0 +1,24 @@
+[Unit]
+Description=Packet Fiber node (sender)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=packet
+WorkingDirectory=/opt/packet/nodes/sender
+EnvironmentFile=/opt/packet/nodes/sender/secrets.env
+Environment=RUST_LOG=info
+ExecStart=/opt/packet/bin/fnn -c /opt/packet/nodes/sender/config.yml -d /opt/packet/nodes/sender
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/packet/nodes/sender
+
+[Install]
+WantedBy=multi-user.target

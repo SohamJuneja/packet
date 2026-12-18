@@ -1,0 +1,7 @@
+settings.env
+secrets.env
+nodes/
+*.key
+key
+sk
+*.tar.gz

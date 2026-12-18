@@ -1,0 +1,24 @@
+[Unit]
+Description=Packet Fiber node (hub)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=packet
+WorkingDirectory=/opt/packet/nodes/hub
+EnvironmentFile=/opt/packet/nodes/hub/secrets.env
+Environment=RUST_LOG=info
+ExecStart=/opt/packet/bin/fnn -c /opt/packet/nodes/hub/config.yml -d /opt/packet/nodes/hub
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/packet/nodes/hub
+
+[Install]
+WantedBy=multi-user.target

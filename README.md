@@ -3,7 +3,7 @@
 Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any group chat: you pay one Fiber invoice, share a link, and each person who taps it gets a share they can cash out over Fiber, with no wallet needed to open it.
 
 - Live on CKB testnet: https://packetfi.indiasouthcentral.cloudapp.azure.com
-- Demo video: VIDEO_LINK_TODO
+- Demo video: https://youtu.be/nerYkR_W1Wk
 
 ## Try it in 60 seconds
 
@@ -85,7 +85,7 @@ fnn v0.10.1, our three nodes on one VM:
 | Sender to receiver via hub | 261 ms (318 ms after a reboot) |
 | Opening a channel | 87 s and 89 s |
 
-LIVE_STATS_TODO
+Live numbers from `/how` at submission: 12 packets funded, 42 shares opened, 22 Fiber payments, 460.61 CKB moved, median 88 ms (includes our own test runs).
 
 ## Why Fiber and not L1
 
@@ -228,14 +228,18 @@ What the tests cover:
 - the Telegram Mini App: valid initData accepted, tampered or stale initData refused, one claim per Telegram account, the pocket reused across sessions, and nothing changed with the env unset;
 - the live probe, against a fake fnn.
 
-## Known limits and roadmap
+## Known limits
 
-- **Non-custodial claims** through the Fiber hosted LSP, so each share can be a real Fiber payment to the opener.
-- **A Telegram bot** that makes packets inside the chat (opening already works as a Mini App).
-- **RUSD stablecoin packets**, so a gift keeps its value.
+- **Today:** the hub is not yet linked to the public testnet graph, so only our demo wallets and nodes with a funded channel to our hub can pay in or be paid. Pockets are custodial. Rate limits are kept in memory for one process. The app runs as a single instance.
+
+## What's next
+
+- **Non-custodial claims** through the Fiber hosted LSP (v0.11), so each share can be a real Fiber payment to the opener.
+- **Joining the public graph**, so Fiber nodes anywhere on testnet can fund a packet or be paid, not only nodes with a channel to our hub.
+- **Making packets inside Telegram**, not only opening them (opening already works as a Mini App).
+- **RUSD packets**, so a gift keeps its value.
 - **Block-height commitment** for the fairness anchor (see Fairness).
 - **Mainnet.**
-- **Today:** the hub is not yet linked to the public testnet graph, so only our demo wallets and nodes with a funded channel to our hub can pay in or be paid. Pockets are custodial. Rate limits are kept in memory for one process. The app runs as a single instance.
 
 ## Team
 
