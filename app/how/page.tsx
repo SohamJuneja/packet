@@ -48,15 +48,20 @@ export default function HowPage() {
           <h2 className="display mb-2 text-xl">What is real and what is not</h2>
           <p>
             <b>Real:</b> funding a packet and cashing out are Fiber payments on CKB testnet. The sender pays one Fiber
-            invoice to our hub node, and every cash-out is a Fiber payment from the hub to any Fiber invoice.
+            invoice to our hub node, and every cash-out is a Fiber payment from the hub to a Fiber invoice.
           </p>
           <p>
             <b>Not a payment:</b> opening a packet credits a pocket in our own ledger. It is custodial, like a Cashu
             mint, and not a Fiber payment per share. That is what lets someone with no wallet open it in a tap.
           </p>
           <p>
-            <b>The demo wallet</b> is our own sender node, so judges can try it without a Fiber wallet. Paying from any
-            other Fiber node works the same way.
+            <b>The demo wallets</b> are our own sender and receiver nodes, so judges can try it without a Fiber wallet.
+          </p>
+          <p>
+            <b>Who else can pay and be paid:</b> funding and cash-outs work with any Fiber node that has a funded route
+            to our hub. Today that means our demo wallets, or a node that opens a channel to our hub. The hub&apos;s
+            pubkey and address are on <Link href="/status#connect" className="link">the status page</Link>. The hub is
+            not yet connected to the public testnet graph.
           </p>
         </section>
 
@@ -105,7 +110,7 @@ function FlowDiagram() {
       <title id="flow-title">How money moves through Packet</title>
       <desc id="flow-desc">
         The sender&apos;s wallet pays one Fiber invoice to the Packet hub node. The packet is split into shares. Opening a
-        share credits a pocket in Packet&apos;s ledger. A pocket cashes out with a Fiber payment from the hub to any Fiber
+        share credits a pocket in Packet&apos;s ledger. A pocket cashes out with a Fiber payment from the hub to a Fiber
         invoice.
       </desc>
       <defs>
@@ -118,7 +123,7 @@ function FlowDiagram() {
       </defs>
 
       {/* 1. sender wallet */}
-      <Box y={8} title="Sender's wallet" sub="any Fiber node" />
+      <Box y={8} title="Sender's wallet" sub="a node linked to our hub" />
       <line x1="180" y1="60" x2="180" y2="104" stroke={REAL} strokeWidth="3.5" markerEnd="url(#arrow-real)" />
       <Label y={80} lines={["① pays one Fiber invoice"]} color={REAL} />
 
@@ -145,8 +150,8 @@ function FlowDiagram() {
       <line x1="180" y1="358" x2="180" y2="404" stroke={REAL} strokeWidth="3.5" markerEnd="url(#arrow-real)" />
       <Label y={374} lines={["④ cash out: the hub", "pays a Fiber invoice"]} color={REAL} />
 
-      {/* any invoice */}
-      <Box y={408} title="Any Fiber invoice" sub="the opener's own wallet" />
+      {/* the invoice being paid */}
+      <Box y={408} title="A Fiber invoice" sub="on a node linked to our hub" />
 
       {/* legend */}
       <line x1="40" y1="492" x2="72" y2="492" stroke={REAL} strokeWidth="3.5" />

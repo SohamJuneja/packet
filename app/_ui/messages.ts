@@ -22,7 +22,7 @@ export const MESSAGES: Record<string, string> = {
   invoice_already_used: "That invoice has already been used for a cash-out. Make a fresh one.",
   insufficient_balance: "That's more than you have in your pocket.",
   cashout_pending: "Your last cash-out is still on its way. Give it a second.",
-  no_route: "Fiber can't find a route to that invoice right now. Nothing was spent.",
+  no_route: "Fiber can't find a route to that invoice right now. Nothing was spent. Your node needs a channel to our hub.",
   invalid_link: "That pocket link doesn't work. Check you copied all of it.",
   network: "We couldn't reach Packet. Check your connection and try again.",
   rate_limited: "That's a lot of tries in a short time. Please wait a few minutes and try again.",

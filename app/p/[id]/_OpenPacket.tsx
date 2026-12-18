@@ -146,7 +146,7 @@ export default function OpenPacketPage() {
             <p className="display text-2xl">
               {again ? `You already opened this: ${amount} CKB` : `${amount} CKB is yours!`}
             </p>
-            <p className="muted">It&apos;s in your pocket. Cash out to any Fiber invoice whenever you like.</p>
+            <p className="muted">It&apos;s in your pocket. Cash out over Fiber whenever you like.</p>
             <Link href="/pocket" className="btn block">
               Go to my pocket
             </Link>

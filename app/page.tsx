@@ -42,7 +42,7 @@ export default function Home() {
             </li>
             <li>
               <span>
-                <b>Tap to tear it open.</b> Each person gets a share in about a second, then cashes out to any Fiber invoice.
+                <b>Tap to tear it open.</b> Each person gets a share in about a second, then cashes out over Fiber.
               </span>
             </li>
           </ol>

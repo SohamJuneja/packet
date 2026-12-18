@@ -142,7 +142,11 @@ function Funding({ packet, onPaid }: { packet: PacketJson; onPaid: () => void })
         <StatusPill payment={payment} />
       </div>
       <p className="muted text-sm">
-        Pay this Fiber invoice for <b>{packet.totalCkb} CKB</b> from any testnet Fiber wallet. It expires in{" "}
+        Pay this Fiber invoice for <b>{packet.totalCkb} CKB</b> from a testnet Fiber node with a funded route to our hub (see{" "}
+        <Link href="/status#connect" className="link">
+          how to connect
+        </Link>
+        ), or use the demo wallet. It expires in{" "}
         <b className="tabular-nums">
           {mm}:{String(ss).padStart(2, "0")}
         </b>

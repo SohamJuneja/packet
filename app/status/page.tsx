@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getFiberStatus, type ChannelStatus, type NodeStatus } from "@/lib/fiber/status";
 import type { FiberMode } from "@/lib/fiber/nodes";
+import { NOT_IN_GRAPH_LINE, OPEN_CHANNEL_LINE, hubP2pAddress } from "@/lib/hub-contact";
 import { storageStatus, type StorageStatus } from "@/lib/storage-status";
+import { CopyButton } from "./_Copy";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Status" };
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "Status" };
 export default async function StatusPage() {
   const status = await getFiberStatus();
   const storage = storageStatus();
+  const hub = status.nodes.find((n) => n.name === "hub");
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
@@ -19,6 +22,8 @@ export default async function StatusPage() {
         </div>
         <ModeBadge mode={status.mode} />
       </header>
+
+      <ConnectToHub pubkey={hub?.ok ? hub.pubkey : null} address={hubP2pAddress()} />
 
       <div className="mt-6 space-y-4">
         {status.nodes.map((node) => (
@@ -40,6 +45,38 @@ export default async function StatusPage() {
         </span>
       </footer>
     </main>
+  );
+}
+
+function ConnectToHub({ pubkey, address }: { pubkey: string | null; address: string }) {
+  return (
+    <section id="connect" className="mt-6 rounded-xl border border-sky-200 bg-sky-50/60 p-4 shadow-sm">
+      <h2 className="font-semibold">Connect to our hub</h2>
+      <p className="mt-1 text-sm text-zinc-700">{OPEN_CHANNEL_LINE}</p>
+      <dl className="mt-3 space-y-2 text-sm">
+        <div>
+          <dt className="text-zinc-500">Hub pubkey</dt>
+          <dd className="mt-0.5 flex items-start gap-2">
+            {pubkey ? (
+              <>
+                <code className="min-w-0 flex-1 break-all font-mono text-xs">{pubkey}</code>
+                <CopyButton text={pubkey} label="Copy the hub pubkey" />
+              </>
+            ) : (
+              <span className="text-zinc-500">The hub is not answering right now, so its pubkey is not shown.</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-zinc-500">Hub address</dt>
+          <dd className="mt-0.5 flex items-start gap-2">
+            <code className="min-w-0 flex-1 break-all font-mono text-xs">{address}</code>
+            <CopyButton text={address} label="Copy the hub address" />
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 text-xs text-zinc-500">{NOT_IN_GRAPH_LINE} Until it is, a node needs a funded channel straight to the hub.</p>
+    </section>
   );
 }
 

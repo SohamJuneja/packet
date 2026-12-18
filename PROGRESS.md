@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T9)
+# Packet: progress (T3 to T9.1)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,48 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T9.1: accurate claims
+
+Who can pay and be paid is now described as it really is. Funding and cash-outs work with any Fiber node that has a funded route to our hub. Today that means our demo wallets, or a node that opens a channel to our hub. The hub is not yet connected to the public testnet graph.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **224 passed** in 22 files (220 before, 4 new in `lib/t91-accurate-claims.test.ts`) |
+| Typecheck, build | clean |
+| End-to-end (mock) | **PASS, 26/26** |
+
+What changed:
+
+1. **Wording.**
+   - "Any Fiber invoice", "any Fiber node", "any testnet Fiber wallet" and "paying from any other Fiber node works the same way" are gone from:
+     - `/how`: the text, the diagram and its description;
+     - the landing page;
+     - the fund page;
+     - the opened envelope;
+     - the README: the intro, features, the mermaid diagram, and "What is real and what is not".
+   - `/how` and the README now carry the accurate sentence, and point to `/status` for connection details.
+   - The test scans `app/`, `lib/`, the README and `DEPLOY.md` so the old claims cannot come back.
+2. **`/status`.** A "Connect to our hub" box at the top shows:
+   - the hub pubkey, from its live `node_info`, with a copy button;
+   - the address `/ip4/172.128.35.24/tcp/8228/p2p/QmWB9cxPw4mkoHNC4Bu2xP9x5nRJhGdpY1KswFP22xZAV4`, with a copy button;
+   - the line "Open a channel to our hub to pay or cash out from your own node.";
+   - a note that the hub is not yet in the public testnet graph.
+   The fund page, the pocket's "Paste an invoice" tab and `/how` link to it as `/status#connect`.
+3. **README Known limits:** "the hub is not yet linked to the public testnet graph".
+4. **README "Why Fiber and not L1"** opens with: "Red packets already exist on CKB L1 (pckt, JoyGift, Felix), but each L1 claim needs a 61 CKB cell and usually a wallet. Packet moves them to Fiber."
+
+Decisions:
+
+1. **Where the address lives.** The hub address is a constant in `lib/hub-contact.ts`, overridable with `HUB_P2P_ADDRESS` in case the VM's IP changes. It was added, commented out, to both env templates. The pubkey is read live from the hub's `node_info`, so it can never be stale. If the hub does not answer, the page says so instead of showing a key.
+2. **Short sentences in tight spots.** Where a full sentence does not fit, the text says "cash out over Fiber" instead of naming a destination:
+   - the landing steps;
+   - the line under the opened envelope.
+   The diagram boxes say "a node linked to our hub".
+3. **The `no_route` message** now adds "Your node needs a channel to our hub." It is the error someone with an unconnected node would actually see.
+4. **README settle time.** The README's "Why Fiber" said "about 300 ms". It now gives the measured 255 to 318 ms, to match `/how` since T9.
+5. **Screenshots retaken.** 01 to 08 (`scripts/screenshots.ts`) and 15 to 17 (`scripts/screenshots-t9.ts`) were retaken, plus `11-how.png`, because several showed the old wording. 09 and 10 come from the T6 expiry run and show none of it, so they were kept.
+6. **`PROGRESS.md` history** is left as written: it records what earlier tasks did, and the scan skips it.
 
 ## T9: closing gaps before judging
 

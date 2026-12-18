@@ -137,6 +137,13 @@ export default function PocketPage() {
                     placeholder="fibt1…"
                     spellCheck={false}
                   />
+                  <p className="hint">
+                    Your node needs a funded route to our hub. Today that means a channel to it; see{" "}
+                    <Link href="/status#connect" className="link">
+                      how to connect
+                    </Link>
+                    .
+                  </p>
                 </div>
               )}
               {error && <p className="err">{error}</p>}

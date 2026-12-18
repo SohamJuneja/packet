@@ -1,6 +1,6 @@
 # Packet
 
-Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any group chat: you pay one Fiber invoice, share a link, and each person who taps it gets a share they can cash out to any Fiber invoice, with no wallet needed to open it.
+Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any group chat: you pay one Fiber invoice, share a link, and each person who taps it gets a share they can cash out over Fiber, with no wallet needed to open it.
 
 - Live on CKB testnet: https://packetfi.indiasouthcentral.cloudapp.azure.com
 - Demo video: VIDEO_LINK_TODO
@@ -18,7 +18,7 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 
 - **One invoice in, a share for everyone.** The sender pays one Fiber invoice. The packet is split into lucky or equal shares.
 - **Open with no wallet.** Tap the envelope and type a first name. The share lands in a pocket tied to that browser.
-- **Cash out to any Fiber invoice**, or to our demo Fiber wallet.
+- **Cash out over Fiber** to our demo Fiber wallet, or to your own node once it has a funded route to our hub (see "What is real and what is not").
 - **Pocket link.** People often open a packet inside the Telegram or WhatsApp browser, then come back later in their usual browser, which has no pocket. Right after opening an envelope, and on **My pocket**, you can copy a private link, `/pocket/restore#<secret>`, that opens the same pocket in any browser. The secret sits after the `#`, which browsers never send to a server, so it is not in our logs or in any query string. Anyone with the link can spend the pocket, and the page says so. If the other browser already has a different pocket, it asks which one to keep. Pockets are never merged.
 - **Big screen mode.** `/p/<id>/screen` is a full-screen page for a stream, a meetup or an event. It shows the envelope, the sender's message, a large QR code of the share link, "X of N opened" updated every second, and each opener's first name and amount as they open. When the last envelope is opened, the luckiest is crowned. It is read-only, it turns animation off for people who ask for reduced motion, and the fund page links to it as **Show on a big screen**.
 - **Refunds.** Unopened shares go back to the creator's pocket when the packet expires.
@@ -48,9 +48,9 @@ Packet lets you drop lucky money (hongbao, shagun, duit raya, lì xì) into any 
 
 ```mermaid
 flowchart LR
-  S["Sender wallet<br/>(any Fiber node)"] -- "pays one Fiber invoice" --> H["Packet hub node"]
+  S["Sender wallet<br/>(a node with a route to our hub)"] -- "pays one Fiber invoice" --> H["Packet hub node"]
   H -- "split into shares" --> P[("Pockets<br/>custodial ledger")]
-  P -- "cash out: Fiber payment from the hub" --> I["Any Fiber invoice"]
+  P -- "cash out: Fiber payment from the hub" --> I["A Fiber invoice<br/>(on a node with a route to our hub)"]
 ```
 
 We run three fnn nodes: a **hub** that receives funding and pays cash-outs, a **sender** that acts as the demo wallet, and a **receiver** that acts as the demo cash-out wallet. These are the fnn RPCs the app calls, and why:
@@ -82,13 +82,16 @@ LIVE_STATS_TODO
 
 ## Why Fiber and not L1
 
-Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone who has never used CKB would need a new cell for them, so it cannot exist on L1. On Fiber the same gift is a payment inside an open channel. It settles in about 300 ms and the fee is close to zero.
+Red packets already exist on CKB L1 (pckt, JoyGift, Felix), but each L1 claim needs a 61 CKB cell and usually a wallet. Packet moves them to Fiber.
+
+Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone who has never used CKB would need a new cell for them, so it cannot exist on L1. On Fiber the same gift is a payment inside an open channel. In our testnet measurements it settled in 255 to 318 ms, and the fee is close to zero.
 
 ## What is real and what is not
 
 - **Real:** funding a packet and cashing out are Fiber payments on CKB testnet, between real fnn nodes.
 - **Custodial:** opening a packet credits a pocket in our own ledger. It is not a Fiber payment per share. This is the same pattern as a Cashu mint, and as Fiber Link. It is what lets someone with no wallet open a share in one tap.
-- **The demo wallet** is our own sender node. Paying the funding invoice from any other Fiber node works the same way.
+- **The demo wallets** are our own sender and receiver nodes.
+- **Who else can pay and be paid:** funding and cash-outs work with any Fiber node that has a funded route to our hub. Today that means our demo wallets, or a node that opens a channel to our hub. The hub's pubkey and its address, `/ip4/172.128.35.24/tcp/8228/p2p/QmWB9cxPw4mkoHNC4Bu2xP9x5nRJhGdpY1KswFP22xZAV4`, are on `/status`. The hub is not yet connected to the public testnet graph.
 - **Mock mode** (`FIBER_MODE=mock`) exists only for local development. It is three in-memory nodes, with no network. The live site runs `FIBER_MODE=live`.
 
 ## Fairness
@@ -172,6 +175,7 @@ Settings are in `.env.example`:
 - `PACKET_TTL_MINUTES`
 - `TRUST_PROXY`
 - `CKB_RPC_URL`
+- `HUB_P2P_ADDRESS` (optional)
 
 ### Deploy
 
@@ -215,7 +219,7 @@ What the tests cover:
 - **RUSD stablecoin packets**, so a gift keeps its value.
 - **Block-height commitment** for the fairness anchor (see Fairness).
 - **Mainnet.**
-- **Today:** pockets are custodial. Rate limits are kept in memory for one process. The app runs as a single instance.
+- **Today:** the hub is not yet linked to the public testnet graph, so only our demo wallets and nodes with a funded channel to our hub can pay in or be paid. Pockets are custodial. Rate limits are kept in memory for one process. The app runs as a single instance.
 
 ## Team
 
