@@ -1,7 +1,9 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { fetchAnchor, type CkbHeader } from "./ckb-chain";
 import { immediate, type Deps } from "./deps";
+import { CKB_EXPLORER_BLOCK_URL, FAIR_ANCHORED, FAIR_SECRET_ONLY, fairSeed, type FairVersion } from "./fair";
 import { FiberRpcError, type Payment, type PaymentStatus } from "./fiber/client";
 import { PACKET_ID_RE, TOKEN_RE, randomBase62, randomToken, sameHex, sha256Hex } from "./ids";
 import { formatCkb, formatCkb2, parseCkbInput } from "./money";
@@ -55,6 +57,10 @@ export interface PacketRow {
   created_at: number;
   /** The creator's pocket; unopened shares are refunded here. NULL only for packets made before migration 003. */
   owner_pocket_id: string | null;
+  /** The CKB testnet tip when funded (fair_version 1), else NULL. */
+  fair_block_number: number | null;
+  fair_block_hash: string | null;
+  fair_version: FairVersion;
 }
 
 /** DEMO_MAX_CKB (default 200): the largest packet the demo wallet will fund. */
@@ -76,9 +82,9 @@ export function ownerCookieName(packetId: string): string {
   return `packet_owner_${packetId}`;
 }
 
-/** The PRNG seed for this packet's split. A later task mixes in a CKB block hash; keep it in one place. */
-function splitSeed(row: PacketRow): Uint8Array {
-  return Buffer.from(row.seed_secret, "hex");
+/** Packets are revealed (seed_secret public, shares listed) once nobody can open them any more. */
+export function isRevealed(row: Pick<PacketRow, "status">): boolean {
+  return row.status === "exhausted" || row.status === "expired";
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -145,19 +151,28 @@ export async function createPacket(
 /**
  * awaiting_funding -> live, in ONE transaction: set the times, compute and store the shares, and record the
  * funding payment as Success. Idempotent: returns false (and changes nothing) unless the packet was awaiting.
+ *
+ * `anchor` is the CKB tip header fetched just before (see fundWithAnchor). With it the seed is
+ * sha256(secret || block hash) and fair_version 1; without it, the secret alone and fair_version 0.
  */
-export function markFunded(deps: Deps, id: string, demoSettleMs?: number | null): boolean {
+export function markFunded(deps: Deps, id: string, demoSettleMs?: number | null, anchor?: CkbHeader | null): boolean {
   const { db } = deps;
   return immediate(db, () => {
     const row = getPacketRow(db, id);
     if (!row || row.status !== "awaiting_funding") return false;
     const at = deps.now();
+    const version: FairVersion = anchor ? FAIR_ANCHORED : FAIR_SECRET_ONLY;
     const moved = db
-      .prepare("UPDATE packets SET status = 'live', funded_at = ?, expires_at = ? WHERE id = ? AND status = 'awaiting_funding'")
-      .run(at, at + packetLifetimeMs(), id).changes;
+      .prepare(
+        `UPDATE packets SET status = 'live', funded_at = ?, expires_at = ?,
+           fair_block_number = ?, fair_block_hash = ?, fair_version = ?
+         WHERE id = ? AND status = 'awaiting_funding'`,
+      )
+      .run(at, at + packetLifetimeMs(), anchor ? Number(anchor.number) : null, anchor?.hash ?? null, version, id).changes;
     if (moved !== 1) return false;
 
-    const shares = split(BigInt(row.total_shannons), row.count, row.split_mode, splitSeed(row));
+    const seed = fairSeed(row.seed_secret, version, anchor?.hash ?? null);
+    const shares = split(BigInt(row.total_shannons), row.count, row.split_mode, seed);
     const insert = db.prepare("INSERT INTO packet_shares (packet_id, idx, amount_shannons, claimed) VALUES (?, ?, ?, 0)");
     shares.forEach((amount, idx) => insert.run(id, idx, amount.toString()));
 
@@ -245,7 +260,7 @@ export async function reconcilePacket(deps: Deps, id: string): Promise<PacketRow
     }
     switch (status) {
       case "Paid":
-        markFunded(deps, id, await demoPaymentSettleMs(deps, id));
+        await fundWithAnchor(deps, id);
         break;
       case "Expired":
       case "Cancelled":
@@ -282,8 +297,14 @@ async function expireStaleFunding(deps: Deps, row: PacketRow): Promise<void> {
   } catch (err) {
     if (!isRpcError(err)) return;
   }
-  if (status === "Paid") markFunded(deps, row.id, await demoPaymentSettleMs(deps, row.id));
+  if (status === "Paid") await fundWithAnchor(deps, row.id);
   else markFundingExpired(deps.db, row.id);
+}
+
+/** The invoice is Paid: read the CKB tip (at most 3 s, never fatal) and the demo settle time, then go live. */
+async function fundWithAnchor(deps: Deps, id: string): Promise<boolean> {
+  const [anchor, settleMs] = await Promise.all([fetchAnchor(deps.chain), demoPaymentSettleMs(deps, id)]);
+  return markFunded(deps, id, settleMs, anchor);
 }
 
 /** If the demo wallet paid this packet, the sender node's own settle time for that payment. */
@@ -519,6 +540,30 @@ export interface PacketView {
     /** Unopened shares returned to the owner's pocket when the packet expired. */
     refund: null | { shares: number; amountCkb: string };
   };
+  /** Everything /p/:id/verify needs. The secret and the share list appear only once the packet is revealed. */
+  fair: FairView;
+}
+
+export interface FairView {
+  version: FairVersion;
+  /** Decimal block number and 0x hash of the CKB testnet tip when funded (version 1 only). */
+  blockNumber: string | null;
+  blockHash: string | null;
+  explorerUrl: string | null;
+  totalShannons: string;
+  /** Exhausted or expired: nobody can open it any more. */
+  revealed: boolean;
+  seedSecret: string | null;
+  /** In packet_shares.idx order, i.e. the order split() produced them. */
+  shares: null | FairShare[];
+}
+
+export interface FairShare {
+  amountShannons: string;
+  amountCkb: string;
+  state: "opened" | "returned" | "unopened";
+  /** Who opened it (already public in the opened list). */
+  name: string | null;
 }
 
 export function packetView(
@@ -590,6 +635,38 @@ export function packetView(
     isOwner: owner,
     shareUrl: publicBaseUrl() ? `${publicBaseUrl()}/p/${row.id}` : null,
     owner: ownerView,
+    fair: fairView(db, row),
+  };
+}
+
+function fairView(db: DatabaseSync, row: PacketRow): FairView {
+  const revealed = isRevealed(row);
+  let shares: FairShare[] | null = null;
+  if (revealed && row.funded_at !== null) {
+    const rows = db
+      .prepare(
+        `SELECT s.amount_shannons, s.claimed, s.refunded, c.name
+           FROM packet_shares s LEFT JOIN claims c ON c.packet_id = s.packet_id AND c.share_idx = s.idx
+          WHERE s.packet_id = ? ORDER BY s.idx`,
+      )
+      .all(row.id) as { amount_shannons: string; claimed: number; refunded: number; name: string | null }[];
+    shares = rows.map((s) => ({
+      amountShannons: s.amount_shannons,
+      amountCkb: formatCkb(s.amount_shannons),
+      state: s.claimed ? "opened" : s.refunded ? "returned" : "unopened",
+      name: s.claimed ? s.name : null,
+    }));
+  }
+  const anchored = row.fair_version === FAIR_ANCHORED && row.fair_block_hash !== null;
+  return {
+    version: row.fair_version,
+    blockNumber: anchored && row.fair_block_number !== null ? String(row.fair_block_number) : null,
+    blockHash: anchored ? row.fair_block_hash : null,
+    explorerUrl: anchored ? `${CKB_EXPLORER_BLOCK_URL}${row.fair_block_hash}` : null,
+    totalShannons: row.total_shannons,
+    revealed,
+    seedSecret: revealed ? row.seed_secret : null,
+    shares,
   };
 }
 

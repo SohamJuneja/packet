@@ -806,3 +806,118 @@ body {
   color: #0d6b3c;
   background: #dcfce7;
 }
+
+/* footer on every festive page */
+.festive .site-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 2px dashed rgb(43 27 23 / 0.2);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.festive .site-footer-links {
+  margin-top: 0.35rem;
+  font-weight: 650;
+}
+.festive .site-footer a {
+  color: var(--env-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* /p/:id/verify */
+.festive .mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+.festive .facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 0.85rem;
+  align-items: baseline;
+}
+.festive .facts dt {
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.festive .checks {
+  display: grid;
+  gap: 0.5rem;
+}
+.festive .checks li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  align-items: start;
+  gap: 0.35rem;
+  line-height: 1.35;
+}
+.festive .checks .mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.festive .checks .ok .mark {
+  background: var(--ok);
+}
+.festive .checks .bad .mark {
+  background: var(--bad);
+}
+.festive table.shares {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.festive table.shares th,
+.festive table.shares td {
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px dashed rgb(43 27 23 / 0.2);
+  text-align: left;
+}
+.festive table.shares td.num,
+.festive table.shares th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.festive table.shares tr.diff td {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* /how */
+.festive .stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.festive .stat {
+  background: #fffaf0;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 0.6rem 0.75rem;
+}
+.festive .stat b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+.festive .stat span {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+.festive .diagram {
+  width: 100%;
+  height: auto;
+}
+.festive .prose p + p {
+  margin-top: 0.6rem;
+}

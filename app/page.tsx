@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { THEMES } from "@/lib/validate";
 import { Envelope } from "./_ui/Envelope";
+import { SiteFooter } from "./_ui/Footer";
 import { TopBar } from "./_ui/TopBar";
 
 export default function Home() {
@@ -47,12 +48,13 @@ export default function Home() {
           </ol>
         </section>
 
-        <p className="muted mt-8 text-center text-sm">
-          Paid over Nervos Fiber on CKB testnet ·{" "}
-          <Link href="/status" className="link">
-            node status
+        <p className="mt-6 text-center">
+          <Link href="/how" className="link">
+            How Packet uses Fiber
           </Link>
         </p>
+
+        <SiteFooter />
       </main>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Crown } from "../_ui/Envelope";
 import type { PacketJson } from "./_view";
 
@@ -31,6 +32,13 @@ export function Openers({ packet }: { packet: PacketJson }) {
             </li>
           ))}
         </ul>
+      )}
+      {packet.fundedAt !== null && (
+        <p className="mt-3 text-sm">
+          <Link href={`/p/${packet.id}/verify`} className="link">
+            Check the split was fair
+          </Link>
+        </p>
       )}
     </section>
   );

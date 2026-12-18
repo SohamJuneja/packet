@@ -1,4 +1,5 @@
 import "server-only";
+import { ckbChainFromEnv } from "./ckb-chain";
 import { getDb } from "./db";
 import type { Deps } from "./deps";
 import { getNode } from "./fiber/nodes";
@@ -11,5 +12,6 @@ export function appDeps(): Deps {
     sender: getNode("sender"),
     receiver: getNode("receiver"),
     now: Date.now,
+    chain: ckbChainFromEnv(),
   };
 }

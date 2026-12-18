@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T6)
+# Packet: progress (T3 to T7)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,117 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T7: judge polish
+
+T7 adds a provably fair split anchored to CKB, link previews, a `/how` page for judges, and a footer on every
+page. Everything was verified in mock mode on this machine. Funding fetched the tip header from the **real** CKB
+testnet RPC (`https://testnet.ckbapp.dev`).
+
+| Check | Result |
+| --- | --- |
+| Unit tests (`pnpm test`) | **204 passed** in 18 files: the 183 from before plus 21 new. One existing assertion was updated (decision 11) |
+| Typecheck, build | clean. The build warns that `metadataBase` falls back to localhost because the build had no `PUBLIC_BASE_URL`; on the server, `deploy.sh` sources it |
+| `pnpm e2e:mock` against `next start` | **PASS 21/21**. "Live after" went from about 360 ms to 765 ms, because funding now includes the CKB tip-header call |
+| Anchoring | a 21.4 CKB / 5 lucky packet was anchored to real testnet block **#23,427,164** (`0xdf5bcb76…87e3eb`), `fair_version` 1 |
+| Reveal | while live: `seedSecret: null`, `shares: null`. After 5 opens (exhausted): secret and shares in order (2.29, 5.08, 0.36, 5.44, 8.23) |
+| `/p/:id/verify` in Chrome | Verify gives 4 green checks: commit, anchor, split in order, sum. See `docs/screenshots/12-verify-revealed.png` |
+| Link preview HTML for `/p/:id` | `og:title` "Mei sent you a Packet"; `og:description` "21.4 CKB for 5 people. Tap to open, no wallet needed."; `og:image` (absolute, 1200x630, image/png); `twitter:card` `summary_large_image`; `<title>` the same |
+| OG images | per packet: `docs/screenshots/13-og-packet.png`; landing (static, built at build time): `14-og-landing.png` |
+| `/how` | diagram and live stats, `docs/screenshots/11-how.png` |
+| Footer and links | the footer is on `/`, `/new`, `/p/:id`, the fund page, `/pocket`, `/how` and verify. `/how` is linked from the landing page, every footer and `/status`. "Check the split was fair" appears under the opened list |
+
+### What was built
+
+- **Fair split.**
+  - [migrations/004_fair.sql](migrations/004_fair.sql) adds `fair_block_number`, `fair_block_hash` and `fair_version` (0 or 1, default 0).
+  - [lib/ckb-chain.ts](lib/ckb-chain.ts) calls `get_tip_header` with a 3 s timeout. `fetchAnchor` never throws.
+  - [lib/fair.ts](lib/fair.ts) (isomorphic) holds `fairSeed`, `commitOf` and `verifySplit`.
+  - `fundWithAnchor` in [lib/packets.ts](lib/packets.ts) fetches the tip, then calls `markFunded(…, anchor)`.
+  - `PacketView.fair` carries the version, block, explorer link, and, once revealed, the secret and the shares in order.
+- **Isomorphic split.** [lib/split.ts](lib/split.ts) now uses `sha256` from `@noble/hashes` with `DataView`, no `node:crypto` and no `Buffer`.
+- **Verify page.** [app/p/[id]/verify/](app/p/[id]/verify/) is a client page that runs `verifySplit` in the browser. It shows a check or a cross per line, plus a table comparing what your browser computes with what was handed out.
+- **Previews.**
+  - [app/p/[id]/page.tsx](app/p/[id]/page.tsx) is now a server wrapper with `generateMetadata`. The old client page moved to `_OpenPacket.tsx`, unchanged.
+  - [app/p/[id]/opengraph-image.tsx](app/p/[id]/opengraph-image.tsx) and [app/opengraph-image.tsx](app/opengraph-image.tsx) draw the images, using [app/_ui/og.tsx](app/_ui/og.tsx).
+  - The text comes from [lib/share-meta.ts](lib/share-meta.ts).
+- **`/how`.** [app/how/page.tsx](app/how/page.tsx) with an inline SVG diagram, live stats from [lib/stats.ts](lib/stats.ts) (10 s cache), "What is real and what is not", and "Why Fiber".
+- **Footer.** [app/_ui/Footer.tsx](app/_ui/Footer.tsx).
+
+### New tests (21)
+
+- [lib/fair.test.ts](lib/fair.test.ts) (16):
+  - The noble-based `SeededRng` gives exactly the old `node:crypto` stream: 3 seeds × 200 blocks.
+  - `split.ts`, `fair.ts`, `money.ts` and `fiber/hex.ts` import nothing from Node.
+  - Anchored funding stores the block, and the shares equal `split(sha256(secret‖hash))` but not the secret-only split.
+  - A failing RPC falls back to version 0.
+  - With no chain, packets are version 0.
+  - A hung RPC releases funding at exactly 3 s.
+  - `fetchAnchor` never throws.
+  - Reveal timing:
+    - hidden while live and after the first open;
+    - revealed when exhausted, with names;
+    - revealed on expiry, with returned shares;
+    - an unfunded packet that expired is revealed with no shares.
+  - Verify math:
+    - from the public JSON, anchored and not, all lines pass and the expected shares equal the stored ones;
+    - a wrong secret, a wrong block, a malformed hash, the wrong version, a swapped order, a changed amount, or a missing share each fail the right lines.
+  - `commitOf` and `fairSeed` match `node:crypto`.
+  - The CKB RPC client:
+    - parses a reply;
+    - rejects RPC errors, HTTP errors and short hashes;
+    - gives up on a hung server.
+  - Migration 004 defaults and CHECK.
+- [lib/t7-share-stats.test.ts](lib/t7-share-stats.test.ts) (5): preview text (including singular "person"), the sender name on the image, nearest-rank percentile, the stats numbers, and the 10 s cache.
+
+### Decisions (T7)
+
+1. **Seed bytes.**
+   - `seed = sha256(secret_bytes ‖ block_hash_bytes)`, where the block hash is the 32 raw bytes, without `0x`.
+   - Version 0 keeps `seed = secret`, exactly as before T7, so old packets still verify.
+2. **When the block is read.**
+   - The tip header is fetched when the hub reports the invoice as `Paid`, just before the funding transaction. It runs alongside the demo-payment settle time lookup.
+   - Whichever caller wins the conditional `awaiting_funding → live` UPDATE stores its own anchor.
+   - The fetch is capped at 3 s, both by `AbortSignal.timeout` and by a race in `fetchAnchor`. On any failure the packet goes live with version 0.
+3. **Mock mode anchors too.** The anchor is the real testnet tip, which is public, read-only data, so the mock demo is verifiable. `CKB_RPC_URL=off` turns anchoring off. The test harness passes no chain, so all earlier tests behave exactly as before (version 0).
+4. **What is revealed.**
+   - The secret is revealed when the packet is `exhausted` or `expired`, in both the public and the owner view.
+   - The share list (`packet_shares` in `idx` order) is shown only then.
+   - Opener names in that list were already public in the opened list.
+   - The existing test "never exposes the seed secret" covers an awaiting packet and still passes.
+5. **"In order"** means `packet_shares.idx` order. That is the order `split()` returns, and claims take the lowest unclaimed `idx`, so it is also the order people opened them.
+6. **The explorer link** is `https://pudge.explorer.nervos.org/block/<hash>`. The page does not fetch the block itself: CORS on public CKB RPCs is not guaranteed, and the explorer link lets anyone check the number and hash.
+7. **Previews.**
+   - The title uses `absolute`, so there is no "· Packet" suffix.
+   - One share says "1 person"; anything else says "people".
+   - An unknown id gets the generic text.
+   - The packet image shows only the theme, an envelope, the sender name (at most 28 characters) and "Tap to open". It shows no total, no amounts and no openers.
+   - `opengraph-image` in `/p/[id]` also covers `/fund` and `/verify` (inherited). That is fine.
+8. **Fonts in the images.**
+   - The images use next/og's bundled default font (Latin), so they render offline and on the server with no font files.
+   - A sender name in CJK or other scripts may show missing glyphs in the image only; the page title and description are unaffected.
+   - System fonts were not bundled because of licensing.
+9. **Absolute URLs** come from `metadataBase = publicBaseUrl()`, set in the root layout. That covers `og:image`, `og:url` and `twitter:image`.
+10. **`/how` stats.**
+    - "Fiber payments settled" counts `payments` with status `Success`: demo funding, outside-wallet funding and cash-outs.
+    - Settle times use only rows with the node's own `settle_ms` (outside-wallet funding has none). Median and p95 use nearest rank.
+    - "CKB moved" is the sum of settled amounts.
+    - The cache is per process for 10 s. In mock mode the page says the payments are simulated.
+11. **Edited one existing test.** In `lib/migrations.test.ts` (written in T6), `expect(migrate(db)).toEqual([3])` became `[3, 4]`. Migration 004 legitimately runs after 003 on a v2 database. This is the same kind of hard-coded schema expectation as T3 decision 1, and every other check in that test is unchanged.
+12. **The open-packet page became a server wrapper plus a client component.** `generateMetadata` needs a server component. The client code moved with `git mv` to `_OpenPacket.tsx`; its only change is the footer.
+13. **Footer placement.**
+    - The footer goes inside each festive page's `main` (`SiteFooter`), not in the root layout, so `/status` keeps its scaffold look.
+    - `/status` got a plain "How Packet uses Fiber" link instead.
+14. **Screenshots** were taken with the fixed MOCK badge moved to the bottom of the page, for the capture only. In full-page captures it otherwise floats mid-page over content. The app itself is unchanged.
+15. **Dependency.** Added `@noble/hashes` 2.5.0, which is audited and has no dependencies. It is used only by `split.ts` and `fair.ts`.
+
+### Still open after T7
+
+- **Trust in the anchor.**
+  - The server picks which tip to read. A dishonest operator could retry funding until it got a block that favours someone.
+  - The block number is shown so anyone can compare its time with when the packet went live, but nothing enforces that.
+  - A stricter version would use the first block after a height committed at creation.
+- **Live check.** Verify the anchor on the server with `pnpm e2e:live`, then open `/p/<id>/verify` once the packet is finished.
 
 ## T6: live readiness
 
@@ -367,7 +478,7 @@ These are the calls I made alone, with the simplest choice that keeps the money 
 4. *Resolved in T6 (`max_fee_amount` cap).* **Fees.** Cash-out routing fees are absorbed by Packet, with no `max_fee_amount` cap. Decide who pays and cap it.
 5. *Partly resolved in T6 (per-IP rate limits on create, pay-demo, claim and cash-out).* **Abuse.** There is no rate limiting. Anyone with the link can open it from many cookie jars, which is inherent to a no-wallet link. Packet creation is unthrottled, and each packet creates a hub invoice.
 6. **Concurrency coverage.** Claims were tested as 100 concurrent async calls in one process, and as 12 concurrent HTTP requests in the e2e. Across processes the same `BEGIN IMMEDIATE`, busy_timeout and UNIQUE constraints apply, but that is not tested.
-7. **Verifiable fairness.** Only `seed_commit` is public and the secret is never revealed, so people cannot verify the split yet. The block-hash mix-in task should also decide when to reveal it.
+7. *Resolved in T7 (anchored seed, reveal, /p/:id/verify).* **Verifiable fairness.** Only `seed_commit` is public and the secret is never revealed, so people cannot verify the split yet. The block-hash mix-in task should also decide when to reveal it.
 8. **Owner on another device.** The sender's rights live in a cookie, so a sender who loses the cookie (or switches device) cannot see the fund page or pay with the demo wallet.
 9. *Resolved in T6 (`PUBLIC_BASE_URL`).* **Share links behind a proxy.** The share link uses `window.location.origin`, so behind a proxy or a custom domain it should come from configuration.
 10. **Script warning.** Running `scripts/*.ts` with plain `node` prints a harmless `MODULE_TYPELESS_PACKAGE_JSON` warning. I did not add `"type": "module"` to package.json, to avoid changing how Next loads its config.

@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteFooter } from "../_ui/Footer";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ActivityStrip } from "../_ui/ActivityStrip";
@@ -175,6 +176,7 @@ export default function PocketPage() {
         )}
 
         <ActivityStrip />
+        <SiteFooter />
       </main>
     </div>
   );

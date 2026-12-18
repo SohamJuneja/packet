@@ -1,5 +1,6 @@
 import "server-only";
 import type { DatabaseSync } from "node:sqlite";
+import type { CkbChain } from "./ckb-chain";
 import type { FiberClient } from "./fiber/client";
 
 /** Everything the packet and pocket logic touches, passed in so tests can use a temp DB and mock nodes. */
@@ -12,6 +13,8 @@ export interface Deps {
   /** The demo wallet people can cash out to. */
   receiver: FiberClient;
   now: () => number;
+  /** CKB layer 1, to anchor the split to a block. Optional: without it packets use the secret-only seed. */
+  chain?: CkbChain;
 }
 
 /** Runs fn inside BEGIN IMMEDIATE ... COMMIT. fn must be synchronous so nothing else interleaves. */

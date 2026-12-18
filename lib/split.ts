@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { UNIT_SHANNONS } from "./money";
 
 /**
@@ -13,7 +13,9 @@ import { UNIT_SHANNONS } from "./money";
  *   with the same PRNG, so the order people open the packet in gives no advantage.
  *
  * Randomness comes only from `seed`: block i of the stream is sha256(seed || i as 8-byte big-endian).
- * Today the seed is the packet's seed_secret; a later task will mix in a CKB block hash.
+ * The seed is sha256(seed_secret || CKB block hash) for anchored packets, see lib/fair.ts.
+ *
+ * ISOMORPHIC: no Node APIs (sha256 from @noble/hashes), so the browser runs the exact same code on /p/:id/verify.
  */
 
 export type SplitMode = "lucky" | "equal";
@@ -66,16 +68,20 @@ const TWO_64 = 1n << 64n;
 /** Deterministic stream: block i = sha256(seed || u64be(i)); each draw uses the first 8 bytes of a fresh block. */
 export class SeededRng {
   private counter = 0n;
-  private readonly seed: Buffer;
+  /** seed bytes followed by 8 counter bytes, reused for every block. */
+  private readonly buf: Uint8Array;
+  private readonly ctr: DataView;
 
   constructor(seed: Uint8Array) {
-    this.seed = Buffer.from(seed);
+    this.buf = new Uint8Array(seed.length + 8);
+    this.buf.set(seed, 0);
+    this.ctr = new DataView(this.buf.buffer, seed.length, 8);
   }
 
   nextU64(): bigint {
-    const ctr = Buffer.alloc(8);
-    ctr.writeBigUInt64BE(this.counter++);
-    return createHash("sha256").update(this.seed).update(ctr).digest().readBigUInt64BE(0);
+    this.ctr.setBigUint64(0, this.counter++, false);
+    const digest = sha256(this.buf);
+    return new DataView(digest.buffer, digest.byteOffset, 8).getBigUint64(0, false);
   }
 
   /** Uniform integer in [0, n), without modulo bias (rejection sampling). */

@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteFooter } from "../_ui/Footer";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { MAX_COUNT, MIN_COUNT, UNIT_SHANNONS, formatCkbShort, parseCkbInput } from "@/lib/money";
@@ -219,6 +220,7 @@ export default function NewPacketPage() {
             {busy ? "Making your invoice…" : `Fill ${Number.isInteger(n) && n > 0 ? n : ""} envelopes`}
           </button>
         </form>
+        <SiteFooter />
       </main>
     </div>
   );

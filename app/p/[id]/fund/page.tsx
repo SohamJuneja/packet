@@ -10,6 +10,7 @@ import { messageFor } from "../../../_ui/messages";
 import { THEME_INFO, themeVars } from "../../../_ui/themes";
 import { TopBar } from "../../../_ui/TopBar";
 import { postJson, usePoll } from "../../../_ui/usePoll";
+import { SiteFooter } from "../../../_ui/Footer";
 import { Openers } from "../../_Openers";
 import type { PacketJson } from "../../_view";
 
@@ -86,6 +87,7 @@ function Shell({ children, theme = "hongbao" }: { children: React.ReactNode; the
       <main className="page">
         <TopBar />
         {children}
+        <SiteFooter />
       </main>
     </div>
   );

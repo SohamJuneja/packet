@@ -30,4 +30,14 @@ export interface PacketJson {
     };
     refund: null | { shares: number; amountCkb: string };
   };
+  fair: {
+    version: 0 | 1;
+    blockNumber: string | null;
+    blockHash: string | null;
+    explorerUrl: string | null;
+    totalShannons: string;
+    revealed: boolean;
+    seedSecret: string | null;
+    shares: null | { amountShannons: string; amountCkb: string; state: "opened" | "returned" | "unopened"; name: string | null }[];
+  };
 }

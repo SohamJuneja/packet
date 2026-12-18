@@ -30,9 +30,14 @@ export default async function StatusPage() {
         <span>
           Fetched {formatTime(status.fetchedAt)} · <StorageLine storage={storage} />
         </span>
-        <a href="/status" className="font-medium text-zinc-700 underline-offset-2 hover:underline">
-          Refresh
-        </a>
+        <span className="flex gap-3">
+          <a href="/how" className="font-medium text-zinc-700 underline-offset-2 hover:underline">
+            How Packet uses Fiber
+          </a>
+          <a href="/status" className="font-medium text-zinc-700 underline-offset-2 hover:underline">
+            Refresh
+          </a>
+        </span>
       </footer>
     </main>
   );
