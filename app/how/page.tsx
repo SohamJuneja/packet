@@ -42,7 +42,11 @@ export default function HowPage() {
             <Stat value={stats.sharesOpened.toLocaleString("en-US")} label="shares opened" />
             <Stat value={stats.paymentsSettled.toLocaleString("en-US")} label="Fiber payments settled" />
             <Stat value={stats.packetsPassedOn.toLocaleString("en-US")} label="packets passed on (from a pocket, no new Fiber payment)" />
-            <Stat value={stats.openersPassedOn.toLocaleString("en-US")} label="openers who passed it on" />
+            <Stat
+              value={stats.openersPassedOn.toLocaleString("en-US")}
+              label="openers who later sent a packet"
+              hint="includes packets funded over Fiber or from a pocket"
+            />
             <Stat value={`${stats.ckbMoved} CKB`} label="moved through Fiber" />
             <Stat value={ms(stats.medianSettleMs)} label="median settle time" />
             <Stat value={ms(stats.p95SettleMs)} label={`p95 settle time (${stats.settleSamples} timed)`} />
@@ -95,11 +99,12 @@ export default function HowPage() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, hint }: { value: string; label: string; hint?: string }) {
   return (
     <div className="stat">
       <b>{value}</b>
       <span>{label}</span>
+      {hint && <small className="hint block">{hint}</small>}
     </div>
   );
 }
