@@ -1126,3 +1126,10 @@ body {
     animation: none;
   }
 }
+
+/* T9.2: testnet labels */
+.festive .testnet-note {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--ink-soft);
+}

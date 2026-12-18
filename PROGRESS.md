@@ -1,4 +1,4 @@
-# Packet: progress (T3 to T9.1)
+# Packet: progress (T3 to T9.2)
 
 All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode has not been run; the code paths are the same, but see "Assumptions about the real node" below.
 
@@ -11,6 +11,33 @@ All three phases are done and pass their checks in `FIBER_MODE=mock`. Live mode 
 | Screenshots (390 px) | 8 images in `docs/screenshots/` |
 
 Commits: `T2 scaffold`, `Phase A: …`, `Phase B: …`, `Phase C: …`, `T3-T5 overnight`. Nothing was pushed.
+
+## T9.2: testnet clarity
+
+Our first real users (family members) asked "did you send real money?". Every page a non-crypto person lands on now says it is test money.
+
+| Check | Result |
+| --- | --- |
+| Unit tests | **229 passed** in 23 files (224 before, 5 new in `lib/t92-testnet-labels.test.ts`) |
+| Typecheck, build | clean |
+| End-to-end (mock) | **PASS, 26/26** |
+| Served HTML | `og:description` and `twitter:description` for a real `/p/:id` end in " (testnet)" |
+
+What changed:
+
+1. **Opened envelope.** Right under "N CKB is yours!": "This is testnet CKB for our hackathon demo. It has no cash value yet."
+2. **Landing and fund page.** A small line, "Runs on CKB testnet. Test money, no cash value.", sits:
+   - under the landing hero;
+   - on the fund page, under the packet total, in every state.
+3. **Link preview for `/p/:id`.** The description ends with " (testnet)".
+4. **README.** "What is real and what is not" now opens with one line on why the labels exist.
+
+Decisions:
+
+1. **Where " (testnet)" is added.** A T7 test pins `packetShareText` exactly, and existing tests are not rewritten. So the suffix is added by a new `packetPreviewText`, which only the `/p/:id` metadata uses. The test checks that the page uses it.
+2. **One source for the wording.** The three strings live in `lib/testnet-copy.ts`, so the pages and the tests share them.
+3. **Where the fund line sits.** It goes under the packet header, not inside the funding card, so it shows while waiting, once live, and after expiry.
+4. **No new screenshots.** Screenshots were not retaken for T9.2, so the images in `docs/screenshots` do not show the new labels yet. The labels were checked in a local Chrome capture instead.
 
 ## T9.1: accurate claims
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { getPacketRow } from "@/lib/packets";
-import { GENERIC_SHARE_TEXT, packetShareText } from "@/lib/share-meta";
+import { GENERIC_SHARE_TEXT, packetPreviewText } from "@/lib/share-meta";
 import OpenPacketPage from "./_OpenPacket";
 
 /**
@@ -12,7 +12,7 @@ import OpenPacketPage from "./_OpenPacket";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const row = getPacketRow(getDb(), id);
-  const { title, description } = row ? packetShareText(row) : GENERIC_SHARE_TEXT;
+  const { title, description } = row ? packetPreviewText(row) : GENERIC_SHARE_TEXT;
   return {
     title: { absolute: title },
     description,

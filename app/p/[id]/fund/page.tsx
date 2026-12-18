@@ -13,6 +13,7 @@ import { postJson, usePoll } from "../../../_ui/usePoll";
 import { SiteFooter } from "../../../_ui/Footer";
 import { Openers } from "../../_Openers";
 import type { PacketJson } from "../../_view";
+import { TESTNET_LINE } from "@/lib/testnet-copy";
 
 export default function FundPage() {
   const { id } = useParams<{ id: string }>();
@@ -51,6 +52,7 @@ export default function FundPage() {
           </p>
         </div>
       </div>
+      <p className="testnet-note mt-3">{TESTNET_LINE}</p>
 
       {packet.status === "awaiting_funding" && <Funding packet={packet} onPaid={refresh} />}
       {(packet.status === "live" || packet.status === "exhausted") && <Share packet={packet} url={shareUrl} />}

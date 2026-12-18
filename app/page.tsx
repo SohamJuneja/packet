@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TESTNET_LINE } from "@/lib/testnet-copy";
 import { THEMES } from "@/lib/validate";
 import { Envelope } from "./_ui/Envelope";
 import { SiteFooter } from "./_ui/Footer";
@@ -19,6 +20,7 @@ export default function Home() {
         <h1 className="display text-center text-[2.1rem]">
           Drop lucky money into any group chat. Everyone gets paid in a second, no wallet needed.
         </h1>
+        <p className="testnet-note mt-2 text-center">{TESTNET_LINE}</p>
 
         <div className="mt-7 flex flex-col items-center gap-3">
           <Link href="/new" className="btn block text-lg">

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Envelope } from "../../_ui/Envelope";
 import { SiteFooter } from "../../_ui/Footer";
+import { OPENED_TESTNET_NOTE } from "@/lib/testnet-copy";
 import { messageFor } from "../../_ui/messages";
 import { PocketLink } from "../../_ui/PocketLink";
 import { THEME_INFO, themeVars } from "../../_ui/themes";
@@ -146,6 +147,7 @@ export default function OpenPacketPage() {
             <p className="display text-2xl">
               {again ? `You already opened this: ${amount} CKB` : `${amount} CKB is yours!`}
             </p>
+            <p className="testnet-note">{OPENED_TESTNET_NOTE}</p>
             <p className="muted">It&apos;s in your pocket. Cash out over Fiber whenever you like.</p>
             <Link href="/pocket" className="btn block">
               Go to my pocket

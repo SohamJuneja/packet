@@ -88,6 +88,8 @@ Every cell on CKB must hold at least 61 CKB to exist. A 3.41 CKB gift to someone
 
 ## What is real and what is not
 
+The first real users asked whether the money was real, so we added testnet labels: the landing page, the fund page, the opened envelope and link previews now say it is testnet CKB with no cash value.
+
 - **Real:** funding a packet and cashing out are Fiber payments on CKB testnet, between real fnn nodes.
 - **Custodial:** opening a packet credits a pocket in our own ledger. It is not a Fiber payment per share. This is the same pattern as a Cashu mint, and as Fiber Link. It is what lets someone with no wallet open a share in one tap.
 - **The demo wallets** are our own sender and receiver nodes.
